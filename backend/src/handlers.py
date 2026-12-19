@@ -32,6 +32,12 @@ ALLOWED_EXTENSIONS: dict[str, tuple[str, str]] = {
 
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{6,80}$")
 
+NO_SPEECH_MESSAGE = "We couldn't hear any speech in this clip. Try one where the cook is talking."
+
+
+class NoSpeechError(Exception):
+    """Raised when Transcribe produced no usable words at all."""
+
 # Lazily created AWS clients for Lambda execution reuse
 _CLIENTS: dict[str, Any] = {}
 
@@ -565,9 +571,16 @@ def run_worker_job(
     raw_frames = event.get("frames") or []
 
     frames: list[FrameRef] = []
-    for entry in raw_frames[: cfg.max_frames]:
+    for entry in raw_frames[: cfg.max_frames + 24]:
         if isinstance(entry, dict) and entry.get("key") and entry.get("timestamp_sec") is not None:
-            frames.append(FrameRef(key=str(entry["key"]), timestamp_sec=float(entry["timestamp_sec"])))
+            frames.append(
+                FrameRef(
+                    key=str(entry["key"]),
+                    timestamp_sec=float(entry["timestamp_sec"]),
+                    cue_phrase=entry.get("cue_phrase"),
+                    burst_group=entry.get("burst_group"),
+                )
+            )
 
     def _load_frame_bytes(frame_ref: FrameRef) -> bytes:
         frame_obj = active_clients["s3"].get_object(Bucket=cfg.data_bucket, Key=frame_ref.key)
@@ -587,6 +600,8 @@ def run_worker_job(
         payload = json.loads(raw_bytes.decode("utf-8"))
 
         parsed = parse_transcribe_json(payload)
+        if not parsed.words:
+            raise NoSpeechError(NO_SPEECH_MESSAGE)
         chunks = chunk_transcript(
             parsed,
             chunk_seconds=cfg.chunk_seconds,
@@ -649,6 +664,12 @@ def run_worker_job(
             "stepCount": len(recipe.steps),
             "frameCount": len(frames),
         }
+    except NoSpeechError as exc:
+        err_msg = str(exc)
+        logger.warning("Worker found no speech for job=%s", job_id)
+        store.mark_job_failed(job_id, error=err_msg)
+        store.mark_recipe_failed(recipe_id=recipe_id, job_id=job_id, error=err_msg)
+        return {"ok": False, "jobId": job_id, "recipeId": recipe_id, "error": err_msg}
     except Exception as exc:
         err_msg = f"{type(exc).__name__}: {exc}"
         logger.exception("Worker failed for job=%s", job_id)

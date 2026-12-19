@@ -386,3 +386,23 @@ def test_enrich_claims_worker_once_and_merges_burst_frames():
     assert any(f.get("burst_group") == "cue-12.0" for f in payload["frames"])
     assert len(payload["frames"]) == 3  # 2 uniform + 1 burst
 
+
+def test_worker_fails_clearly_on_silent_transcript():
+    settings, clients = make_env()
+    clients["s3"].objects["transcripts/silent.json"] = json.dumps(
+        {"results": {"items": [], "transcripts": [{"transcript": ""}]}}
+    ).encode("utf-8")
+    result = run_worker_job(
+        {
+            "jobId": "jobSilent",
+            "recipeId": "recSilent",
+            "audioKey": "uploads/silent.mp3",
+            "transcriptKey": "transcripts/silent.json",
+        },
+        settings=settings,
+        clients=clients,
+    )
+    assert result["ok"] is False
+    assert "couldn't hear any speech" in result["error"]
+    assert clients["store"].get_recipe("recSilent")["status"] == "failed"
+

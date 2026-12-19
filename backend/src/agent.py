@@ -29,6 +29,7 @@ Rules:
 7. Never repeat the same word in parentheses on ingredient names (write `Paneer`, not `Paneer (paneer)`; write `Vinegar`, not `Vinegar (vinegar)`). Only add parentheses when translating Hindi <-> English (e.g. `Bell peppers (shimla mirch)`).
 8. Anchor every step's `start_sec`, `end_sec`, and cue `timestamp_sec` to the `[MM:SS.d - MM:SS.d]` timestamps provided in the transcript chunk (convert MM:SS.d into seconds as a float).
 9. Do NOT invent steps or ingredients not supported by the chunk. If a chunk contains only greeting or chatter, return empty `steps` and `ingredients`.
+10. Frames sharing a `burst` were captured around ONE spoken cue. Compare them and say what changes between frames (hand/spoon amount, oil appearing, colour shift) in `visual_note`, and use that comparison to ground the vague-quantity `guidance`.
 """
 
 EDITORIAL_SYSTEM_PROMPT = """You are Andaaz Se's final recipe editor. You receive a dish's already-ordered English steps and consolidated ingredients extracted from Hinglish narration.
@@ -101,11 +102,14 @@ def build_chunk_content_blocks(
     """Build Strands/Bedrock Converse multimodal content blocks."""
     blocks: list[dict[str, Any]] = [{"text": prompt_text}]
     for frame_ref, img_bytes in loaded_frames:
-        blocks.append(
-            {
-                "text": f"Video keyframe at {frame_ref.timestamp_sec:.1f}s (frame_key={frame_ref.key}):"
-            }
-        )
+        if frame_ref.cue_phrase:
+            label = (
+                f"Video keyframe at {frame_ref.timestamp_sec:.1f}s "
+                f"(cue: {frame_ref.cue_phrase!r}, burst: {frame_ref.burst_group}, frame_key={frame_ref.key}):"
+            )
+        else:
+            label = f"Video keyframe at {frame_ref.timestamp_sec:.1f}s (frame_key={frame_ref.key}):"
+        blocks.append({"text": label})
         blocks.append(
             {
                 "image": {
