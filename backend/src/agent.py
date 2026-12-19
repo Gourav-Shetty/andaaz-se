@@ -59,8 +59,9 @@ def select_chunk_frames(
     *,
     pad_sec: float = 4.0,
     max_per_chunk: int = 4,
+    max_total_frames: int = 10,
 ) -> list[FrameRef]:
-    """Select up to max_per_chunk keyframes whose timestamps overlap the chunk window."""
+    """Select frames in the chunk window: cue bursts stay intact, uniform frames are sampled."""
     if not frames:
         return []
     matching = [
@@ -69,11 +70,28 @@ def select_chunk_frames(
         if (chunk.start_sec - pad_sec) <= f.timestamp_sec <= (chunk.end_sec + pad_sec)
     ]
     matching.sort(key=lambda f: f.timestamp_sec)
-    if len(matching) <= max_per_chunk:
-        return matching
-    # Evenly sample across the matching window so start/mid/end are represented.
-    step = (len(matching) - 1) / float(max_per_chunk - 1)
-    return [matching[round(i * step)] for i in range(max_per_chunk)]
+
+    bursts = [f for f in matching if f.burst_group]
+    if not bursts:
+        if len(matching) <= max_per_chunk:
+            return matching
+        # Evenly sample across the matching window so start/mid/end are represented.
+        step = (len(matching) - 1) / float(max_per_chunk - 1)
+        return [matching[round(i * step)] for i in range(max_per_chunk)]
+
+    # Bursts are the priority: never dropped to make room for uniform frames.
+    kept_bursts = bursts[:max_total_frames]
+    budget = max(0, min(max_per_chunk, max_total_frames - len(kept_bursts)))
+    uniforms = [f for f in matching if not f.burst_group]
+    if len(uniforms) > budget:
+        if budget <= 1:
+            uniforms = uniforms[:budget]
+        else:
+            step = (len(uniforms) - 1) / float(budget - 1)
+            uniforms = [uniforms[round(i * step)] for i in range(budget)]
+    selected = kept_bursts + uniforms
+    selected.sort(key=lambda f: f.timestamp_sec)
+    return selected
 
 
 def build_chunk_content_blocks(

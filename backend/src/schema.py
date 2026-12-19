@@ -14,6 +14,12 @@ class FrameRef(BaseModel):
 
     key: str = Field(description="S3 object key under frames/.")
     timestamp_sec: float = Field(ge=0.0, description="Frame timestamp in seconds.")
+    cue_phrase: Optional[str] = Field(
+        default=None, description="Spoken cue this frame was captured for, if part of a burst."
+    )
+    burst_group: Optional[str] = Field(
+        default=None, description="Burst group id, e.g. 'cue-14.0'; frames of one burst share it."
+    )
 
 
 class PipelineTrace(BaseModel):
