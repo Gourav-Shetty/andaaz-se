@@ -60,7 +60,9 @@ try {
 
         Copy-Item -Recurse (Join-Path $repoRoot "backend\src") (Join-Path $backendOut "src")
 
-        python -m pip install `
+        $pyExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path $pyExe)) { $pyExe = "python" }
+        & $pyExe -m pip install `
             --requirement (Join-Path $repoRoot "backend\requirements.txt") `
             --target $backendOut `
             --platform manylinux2014_x86_64 `
