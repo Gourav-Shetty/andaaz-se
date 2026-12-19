@@ -1,0 +1,161 @@
+/* ==================== v2: motion + polish (additive to styles.css) ==================== */
+
+/* ---- Polish fixes ---- */
+.ingredients-card {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+#recipe-title {
+  font-size: clamp(2rem, 3.2vw + 1rem, 3.3rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.btn,
+.filter-tab,
+.script-btn,
+.timestamp-btn {
+  min-height: 44px;
+}
+
+@media (max-width: 420px) {
+  .header-actions {
+    gap: 0.25rem;
+  }
+
+  .header-actions .btn {
+    padding: 0.5rem 0.65rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* ---- Keyframes ---- */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse-row {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(178, 67, 25, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(178, 67, 25, 0.08);
+  }
+}
+
+@keyframes confetti-fly {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx, 0), calc(var(--dy, -80px) + 220px)) rotate(var(--rot, 180deg));
+    opacity: 0;
+  }
+}
+
+/* ---- Entrances ---- */
+.hero-copy .eyebrow {
+  animation: rise-in 0.5s both;
+}
+
+.hero-copy h1 {
+  animation: rise-in 0.6s both;
+  animation-delay: 0.08s;
+}
+
+.hero-copy .hero-lead {
+  animation: rise-in 0.6s both;
+  animation-delay: 0.16s;
+}
+
+.upload-shell {
+  animation: rise-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: 0.22s;
+}
+
+.step-row.is-active {
+  animation: pulse-row 1.8s ease-in-out infinite;
+}
+
+/* ---- Reveal on scroll into view (opt-in, JS adds the classes) ---- */
+.is-reveal {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.step-card.is-reveal {
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+.is-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Confetti bits ---- */
+.confetti-bit {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  animation: confetti-fly 900ms ease-out forwards;
+}
+
+/* ---- Primary button spotlight ---- */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    120px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 253, 248, 0.25),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.btn-primary:hover::after {
+  opacity: 1;
+}
+
+/* ---- Reduced motion: everything rests, content stays visible ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .is-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

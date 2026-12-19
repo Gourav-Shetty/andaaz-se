@@ -40,6 +40,7 @@
     cancelled: false,
     toastTimer: null,
     checks: { ingredients: {}, steps: {} },
+    lastAllDone: false,
     recorder: null,
     recordStream: null,
     recordChunks: [],
@@ -48,6 +49,90 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  const reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const prefersReducedMotion = () => Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+
+  function scrambleText(node, finalText) {
+    if (!node) return;
+    if (prefersReducedMotion()) {
+      node.textContent = finalText;
+      return;
+    }
+    const glyphs = "अकखगघचछजझटठडढणतथदधनपफबभमयरलवशषसह";
+    const total = 12;
+    let frame = 0;
+    const timer = setInterval(() => {
+      frame += 1;
+      const revealUpto = Math.floor((finalText.length * frame) / total);
+      node.textContent = finalText
+        .split("")
+        .map((ch, idx) => (idx < revealUpto || ch === " " ? ch : glyphs[(idx + frame) % glyphs.length]))
+        .join("");
+      if (frame >= total) {
+        clearInterval(timer);
+        node.textContent = finalText;
+      }
+    }, 40);
+  }
+
+  function animateCount(node, to, ms = 700, template = "%d") {
+    if (!node) return;
+    const target = Number(to) || 0;
+    if (prefersReducedMotion() || target <= 0) {
+      node.textContent = template.replace("%d", String(target));
+      return;
+    }
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / ms);
+      const value = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      node.textContent = template.replace("%d", String(value));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function revealChildren(container, selector) {
+    if (!container) return;
+    const items = Array.from(container.querySelectorAll(selector));
+    if (!items.length) return;
+    items.forEach((node, i) => {
+      node.style.setProperty("--i", String(i));
+      if (!prefersReducedMotion()) node.classList.add("is-reveal");
+    });
+    if (prefersReducedMotion()) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.15 }
+    );
+    items.forEach((node) => io.observe(node));
+  }
+
+  function burstConfetti(originEl) {
+    if (!originEl || prefersReducedMotion()) return;
+    const rect = originEl.getBoundingClientRect();
+    const colors = ["#b24319", "#234c31", "#6d4700", "#e8cfa0"];
+    for (let i = 0; i < 24; i += 1) {
+      const bit = document.createElement("span");
+      bit.className = "confetti-bit";
+      bit.style.left = `${rect.left + rect.width / 2}px`;
+      bit.style.top = `${rect.top + rect.height / 2}px`;
+      bit.style.background = colors[i % colors.length];
+      bit.style.setProperty("--dx", `${(Math.random() - 0.5) * 260}px`);
+      bit.style.setProperty("--dy", `${-60 - Math.random() * 160}px`);
+      bit.style.setProperty("--rot", `${(Math.random() - 0.5) * 540}deg`);
+      document.body.appendChild(bit);
+      bit.addEventListener("animationend", () => bit.remove(), { once: true });
+    }
+  }
 
   const views = {
     upload: $("view-upload"),
@@ -130,6 +215,16 @@
     Object.entries(views).forEach(([key, section]) => {
       section.classList.toggle("hidden", key !== name);
     });
+    const nextView = views[name];
+    if (nextView && typeof nextView.animate === "function" && !prefersReducedMotion()) {
+      nextView.animate(
+        [
+          { opacity: 0, transform: "translateY(10px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 320, easing: "ease-out" }
+      );
+    }
     $("header-new-btn").classList.toggle("hidden", name === "upload");
     $("header-sample-btn").classList.toggle("hidden", name === "recipe");
 
@@ -721,7 +816,7 @@
     state.cancelled = false;
     stopTimers();
     $("processing-error-box").classList.add("hidden");
-    $("processing-heading").textContent = "Writing down the recipe…";
+    scrambleText($("processing-heading"), "Writing down the recipe…");
     $("processing-file-name").textContent = file.name;
     $("stage-upload-desc").textContent = state.capturedFrames.length
       ? `Uploading media + ${state.capturedFrames.length} keyframes directly to S3.`
@@ -810,7 +905,7 @@
 
       if (status.status === "awaiting_frames") {
         setStage("agent", "active");
-        $("processing-heading").textContent = "Watching her hands to decode “thoda sa”…";
+        scrambleText($("processing-heading"), "Watching her hands to decode “thoda sa”…");
         if (state.burstJobId !== jobId) {
           state.burstJobId = jobId;
           await enrichWithBurstFrames(jobId, status.cues || []);
@@ -948,6 +1043,9 @@
     const steps = (state.currentRecipe && state.currentRecipe.steps) || [];
     const doneCount = steps.filter((_, idx) => Boolean(state.checks.steps[idx])).length;
     $("steps-progress").textContent = `${doneCount} / ${steps.length} done`;
+    const allDone = steps.length > 0 && doneCount === steps.length;
+    if (allDone && !state.lastAllDone) burstConfetti($("steps-progress"));
+    state.lastAllDone = allDone;
   }
 
   function openLightbox(src, caption) {
@@ -1225,7 +1323,13 @@
 
     setupAudioBar(recipe);
     renderIngredients();
+    state.lastAllDone = false;
     renderSteps();
+    revealChildren($("steps-list"), ".step-card");
+    Array.from(meta.querySelectorAll(".meta-pill")).forEach((node) => {
+      const match = /^(\d+)\s/.exec(node.textContent || "");
+      if (match) animateCount(node, Number(match[1]), 600, node.textContent.replace(/^\d+/, "%d"));
+    });
     renderAwsTrace(recipe);
     setView("recipe");
   }
@@ -1459,6 +1563,15 @@
       } catch {
         showToast("Copy the address bar URL to share");
       }
+    });
+
+    // Primary button spotlight
+    document.querySelectorAll(".btn-primary").forEach((btn) => {
+      btn.addEventListener("pointermove", (evt) => {
+        const rect = btn.getBoundingClientRect();
+        btn.style.setProperty("--mx", `${evt.clientX - rect.left}px`);
+        btn.style.setProperty("--my", `${evt.clientY - rect.top}px`);
+      });
     });
 
     // Resume an in-flight job after a reload
