@@ -145,6 +145,15 @@
   opacity: 1;
 }
 
+/* ---- Print: never hide unrevealed content ---- */
+@media print {
+  .is-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
 /* ---- Reduced motion: everything rests, content stays visible ---- */
 @media (prefers-reduced-motion: reduce) {
   *,

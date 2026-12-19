@@ -310,6 +310,9 @@ def _handle_enrich(event: dict[str, Any], settings: Settings, clients: dict[str,
         return _response(404, {"error": "Job not found."}, settings)
     if job.get("worker_started") or job.get("status") in {"processing", "done", "failed"}:
         return _response(200, {"ok": True, "status": job.get("status", "processing")}, settings)
+    if job.get("status") != "awaiting_frames":
+        # Nothing to enrich yet: the transcript (and its cue moments) must exist first.
+        return _response(200, {"ok": True, "status": job.get("status", "transcribing")}, settings)
 
     existing = list(job.get("frames") or [])
     seen = {f.get("key") for f in existing}

@@ -406,3 +406,20 @@ def test_worker_fails_clearly_on_silent_transcript():
     assert "couldn't hear any speech" in result["error"]
     assert clients["store"].get_recipe("recSilent")["status"] == "failed"
 
+
+def test_enrich_is_noop_before_awaiting_frames():
+    settings, clients = make_env()
+    proc = route_api_request(
+        http_event("POST", "/process", {"audioKey": "uploads/valid.mp4"}),
+        settings=settings,
+        clients=clients,
+    )
+    job_id = json.loads(proc["body"])["jobId"]
+    resp = route_api_request(
+        http_event("POST", "/enrich", {"jobId": job_id, "frames": []}),
+        settings=settings,
+        clients=clients,
+    )
+    assert json.loads(resp["body"])["status"] == "transcribing"
+    assert clients["lambda"].invocations == []
+
