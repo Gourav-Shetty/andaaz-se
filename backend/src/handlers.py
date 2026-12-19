@@ -9,6 +9,7 @@ import os
 import re
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from .config import Settings
@@ -146,7 +147,7 @@ def _handle_upload_url(event: dict[str, Any], settings: Settings, clients: dict[
     raw_timestamps = body.get("frameTimestamps")
     if isinstance(raw_timestamps, list):
         valid_ts: list[float] = []
-        for ts in raw_timestamps[: settings.max_frames]:
+        for ts in raw_timestamps[: settings.max_frames + 24]:
             if isinstance(ts, (int, float)) and ts >= 0:
                 valid_ts.append(round(float(ts), 2))
         for idx, ts in enumerate(valid_ts):
@@ -259,6 +260,113 @@ def _handle_process(event: dict[str, Any], settings: Settings, clients: dict[str
     )
 
 
+def _handle_enrich(event: dict[str, Any], settings: Settings, clients: dict[str, Any]) -> dict[str, Any]:
+    """Accept gesture-burst frames captured at cue moments and start the worker once."""
+    try:
+        body = _parse_json_body(event)
+    except json.JSONDecodeError:
+        return _response(400, {"error": "Invalid JSON body."}, settings)
+
+    job_id = str(body.get("jobId") or "").strip()
+    if not _SAFE_ID_RE.match(job_id):
+        return _response(400, {"error": "Invalid job ID."}, settings)
+
+    raw_frames = body.get("frames")
+    if raw_frames is not None and not isinstance(raw_frames, list):
+        return _response(400, {"error": "frames must be a list."}, settings)
+
+    validated: list[dict[str, Any]] = []
+    for entry in (raw_frames or [])[: settings.max_frames + 24]:
+        if not isinstance(entry, dict):
+            continue
+        fkey = str(entry.get("key") or "").strip()
+        ts = entry.get("timestampSec")
+        if (
+            not fkey.startswith(f"{settings.frames_prefix}/")
+            or ".." in fkey
+            or not fkey.lower().endswith((".jpg", ".jpeg"))
+            or not isinstance(ts, (int, float))
+            or ts < 0
+        ):
+            return _response(400, {"error": "Invalid video frame reference."}, settings)
+        frame: dict[str, Any] = {"key": fkey, "timestamp_sec": round(float(ts), 2)}
+        cue = str(entry.get("cuePhrase") or "").strip()[:200]
+        group = str(entry.get("burstGroup") or "").strip()[:100]
+        if cue:
+            frame["cue_phrase"] = cue
+        if group:
+            frame["burst_group"] = group
+        validated.append(frame)
+
+    store: RecipeStore = clients["store"]
+    job = store.get_job(job_id)
+    if not job:
+        return _response(404, {"error": "Job not found."}, settings)
+    if job.get("worker_started") or job.get("status") in {"processing", "done", "failed"}:
+        return _response(200, {"ok": True, "status": job.get("status", "processing")}, settings)
+
+    existing = list(job.get("frames") or [])
+    seen = {f.get("key") for f in existing}
+    merged = existing + [f for f in validated if f["key"] not in seen]
+    updates = _start_worker(job_id, job, settings, clients, frames=merged)
+    return _response(200, {"ok": True, **updates}, settings)
+
+
+def _start_worker(
+    job_id: str,
+    job: dict[str, Any],
+    settings: Settings,
+    clients: dict[str, Any],
+    *,
+    frames: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
+    """Atomically claim the async worker once and invoke it. Returns payload updates."""
+    store: RecipeStore = clients["store"]
+    transcript_key = job.get("transcript_key") or f"{settings.transcript_prefix}/{job_id}.json"
+    claimed = store.claim_worker_start(job_id, transcript_key=transcript_key, frames=frames)
+    if not claimed:
+        return {"status": job.get("status", "processing")}
+
+    worker_payload = {
+        "jobId": job_id,
+        "recipeId": job["recipe_id"],
+        "audioKey": job["audio_key"],
+        "transcriptKey": transcript_key,
+        "transcribeJobName": job.get("transcribe_job_name") or "",
+        "titleHint": job.get("title_hint"),
+        "frames": frames if frames is not None else (job.get("frames") or []),
+    }
+    try:
+        clients["lambda"].invoke(
+            FunctionName=settings.worker_function_name,
+            InvocationType="Event",
+            Payload=json.dumps(worker_payload).encode("utf-8"),
+        )
+    except Exception as exc:
+        err_msg = f"Failed to start recipe worker: {exc}"
+        logger.exception(err_msg)
+        store.mark_job_failed(job_id, error=err_msg)
+        store.mark_recipe_failed(recipe_id=job["recipe_id"], job_id=job_id, error=err_msg)
+        return {"status": "failed", "error": err_msg}
+    return {"status": "processing", "stage": "Extracting steps and sensory cues with Strands Agent"}
+
+
+def _cue_moments_for_job(
+    clients: dict[str, Any], settings: Settings, transcript_key: str
+) -> list[dict[str, Any]]:
+    """Parse the finished transcript and return cue moments as JSON dicts (never raises)."""
+    from .cues import extract_cue_moments
+    from .transcript import parse_transcribe_json
+
+    try:
+        obj = clients["s3"].get_object(Bucket=settings.data_bucket, Key=transcript_key)
+        payload = json.loads(obj["Body"].read().decode("utf-8"))
+        return [moment.to_dict() for moment in extract_cue_moments(parse_transcribe_json(payload))]
+    except Exception:
+        logger.exception("Could not derive cue moments from %s", transcript_key)
+        return []
+
+
 def _handle_status(job_id: str, settings: Settings, clients: dict[str, Any]) -> dict[str, Any]:
     if not _SAFE_ID_RE.match(job_id):
         return _response(400, {"error": "Invalid job ID."}, settings)
@@ -282,6 +390,21 @@ def _handle_status(job_id: str, settings: Settings, clients: dict[str, Any]) -> 
         base_payload["stepCount"] = job["step_count"]
     if job.get("error"):
         base_payload["error"] = job["error"]
+    if job.get("cues"):
+        base_payload["cues"] = job["cues"]
+
+    if status == "awaiting_frames":
+        deadline = job.get("enrich_deadline")
+        expired = False
+        if deadline:
+            try:
+                expired = datetime.fromisoformat(str(deadline)) <= datetime.now(timezone.utc)
+            except ValueError:
+                expired = False
+        if expired:
+            # Opportunistic fallback: a reopened tab proceeds with the stored frames.
+            base_payload.update(_start_worker(job_id, job, settings, clients))
+        return _response(200, base_payload, settings)
 
     if status in {"done", "failed", "processing"}:
         return _response(200, base_payload, settings)
@@ -303,34 +426,15 @@ def _handle_status(job_id: str, settings: Settings, clients: dict[str, Any]) -> 
 
     if tx_status == "COMPLETED":
         transcript_key = job.get("transcript_key") or f"{settings.transcript_prefix}/{job_id}.json"
-        claimed = store.claim_worker_start(job_id, transcript_key=transcript_key)
-        if claimed:
-            worker_payload = {
-                "jobId": job_id,
-                "recipeId": job["recipe_id"],
-                "audioKey": job["audio_key"],
-                "transcriptKey": transcript_key,
-                "transcribeJobName": job.get("transcribe_job_name") or "",
-                "titleHint": job.get("title_hint"),
-                "frames": job.get("frames") or [],
-            }
-            try:
-                clients["lambda"].invoke(
-                    FunctionName=settings.worker_function_name,
-                    InvocationType="Event",
-                    Payload=json.dumps(worker_payload).encode("utf-8"),
-                )
-            except Exception as exc:
-                err_msg = f"Failed to start recipe worker: {exc}"
-                logger.exception(err_msg)
-                store.mark_job_failed(job_id, error=err_msg)
-                store.mark_recipe_failed(recipe_id=job["recipe_id"], job_id=job_id, error=err_msg)
-                base_payload["status"] = "failed"
-                base_payload["error"] = err_msg
-                return _response(500, base_payload, settings)
-
-        base_payload["status"] = "processing"
-        base_payload["stage"] = "Extracting steps and sensory cues with Strands Agent"
+        if job.get("frames"):
+            cues = _cue_moments_for_job(clients, settings, transcript_key)
+            if cues:
+                deadline = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+                store.mark_awaiting_frames(job_id, cues=cues, enrich_deadline=deadline)
+                base_payload["status"] = "awaiting_frames"
+                base_payload["cues"] = cues
+                return _response(200, base_payload, settings)
+        base_payload.update(_start_worker(job_id, job, settings, clients))
         return _response(200, base_payload, settings)
 
     base_payload["status"] = "transcribing"
@@ -415,6 +519,8 @@ def route_api_request(
             return _handle_upload_url(event, cfg, active_clients)
         if method == "POST" and path == "/process":
             return _handle_process(event, cfg, active_clients)
+        if method == "POST" and path == "/enrich":
+            return _handle_enrich(event, cfg, active_clients)
         if method == "GET" and path.startswith("/status/"):
             job_id = path.split("/status/", 1)[1].strip("/")
             return _handle_status(job_id, cfg, active_clients)

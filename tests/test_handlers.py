@@ -249,9 +249,20 @@ def test_video_keyframes_flow_into_worker_and_recipe_urls():
 
     clients["transcribe"].status = "COMPLETED"
     clients["s3"].objects[f"transcripts/{job_id}.json"] = FIXTURE_BYTES
-    route_api_request(http_event("GET", f"/status/{job_id}"), settings=settings, clients=clients)
+    st = route_api_request(http_event("GET", f"/status/{job_id}"), settings=settings, clients=clients)
+    assert json.loads(st["body"])["status"] == "awaiting_frames"
+    route_api_request(
+        http_event(
+            "POST",
+            "/enrich",
+            {"jobId": job_id, "frames": [{"key": "frames/x/frame_100.jpg", "timestampSec": 9.0, "cuePhrase": "thoda sa", "burstGroup": "cue-9.0"}]},
+        ),
+        settings=settings,
+        clients=clients,
+    )
+    clients["s3"].objects["frames/x/frame_100.jpg"] = b"\xff\xd8\xff\xe0fakejpeg"
     worker_payload = clients["lambda"].invocations[0]["Payload"]
-    assert len(worker_payload["frames"]) == 3
+    assert len(worker_payload["frames"]) == 4
 
     seen_frame_counts = []
 
@@ -285,13 +296,13 @@ def test_video_keyframes_flow_into_worker_and_recipe_urls():
 
     res = run_worker_job(worker_payload, settings=settings, clients=clients, chunk_extractor=vision_stub)
     assert res["ok"] is True
-    assert res["frameCount"] == 3
+    assert res["frameCount"] == 4
     assert any(count > 0 for count in seen_frame_counts)
 
     rec = route_api_request(http_event("GET", f"/recipe/{recipe_id}"), settings=settings, clients=clients)
     assert rec["statusCode"] == 200
     body = json.loads(rec["body"])
-    assert body["pipeline_trace"]["frame_count"] == 3
+    assert body["pipeline_trace"]["frame_count"] == 4
     assert body["pipeline_trace"]["chunk_count"] >= 3
     assert body["frames"][0]["url"].startswith("https://fake-s3.local/get_object/frames/")
     assert body["steps"][0]["frame_url"].startswith("https://fake-s3.local/get_object/frames/")
@@ -310,4 +321,68 @@ def test_process_rejects_bad_frame_key():
         clients=clients,
     )
     assert bad["statusCode"] == 400
+
+
+def _start_video_job_with_cues():
+    settings, clients = make_env()
+    up = route_api_request(
+        http_event(
+            "POST",
+            "/upload-url",
+            {"fileName": "clip.mp4", "contentType": "video/mp4", "frameTimestamps": [2.0, 12.0]},
+        ),
+        settings=settings,
+        clients=clients,
+    )
+    up_body = json.loads(up["body"])
+    frame_refs = [{"timestampSec": f["timestampSec"], "key": f["key"]} for f in up_body["frameUploads"]]
+    proc = route_api_request(
+        http_event("POST", "/process", {"audioKey": up_body["audioKey"], "frames": frame_refs}),
+        settings=settings,
+        clients=clients,
+    )
+    proc_body = json.loads(proc["body"])
+    job_id = proc_body["jobId"]
+    clients["transcribe"].status = "COMPLETED"
+    clients["s3"].objects[f"transcripts/{job_id}.json"] = FIXTURE_BYTES
+    return settings, clients, job_id
+
+
+def test_status_awaits_frames_when_cues_exist():
+    settings, clients, job_id = _start_video_job_with_cues()
+    resp = route_api_request(http_event("GET", f"/status/{job_id}"), settings=settings, clients=clients)
+    body = json.loads(resp["body"])
+    assert body["status"] == "awaiting_frames"
+    assert body["cues"] and body["cues"][0]["anchorSec"] >= 0
+    assert clients["lambda"].invocations == []
+
+
+def test_status_runs_worker_after_enrich_deadline():
+    settings, clients, job_id = _start_video_job_with_cues()
+    clients["store"].mark_awaiting_frames(
+        job_id,
+        cues=[{"phrase": "thoda sa", "startSec": 2.0, "endSec": 3.0, "anchorSec": 2.0, "kind": "quantity"}],
+        enrich_deadline="2020-01-01T00:00:00+00:00",
+    )
+    resp = route_api_request(http_event("GET", f"/status/{job_id}"), settings=settings, clients=clients)
+    assert json.loads(resp["body"])["status"] == "processing"
+    assert len(clients["lambda"].invocations) == 1
+
+
+def test_enrich_claims_worker_once_and_merges_burst_frames():
+    settings, clients, job_id = _start_video_job_with_cues()
+    route_api_request(http_event("GET", f"/status/{job_id}"), settings=settings, clients=clients)
+    burst = [{"key": "frames/x/frame_100.jpg", "timestampSec": 11.0, "cuePhrase": "thoda sa", "burstGroup": "cue-12.0"}]
+    first = route_api_request(
+        http_event("POST", "/enrich", {"jobId": job_id, "frames": burst}), settings=settings, clients=clients
+    )
+    second = route_api_request(
+        http_event("POST", "/enrich", {"jobId": job_id, "frames": burst}), settings=settings, clients=clients
+    )
+    assert json.loads(first["body"])["status"] == "processing"
+    assert json.loads(second["body"])["status"] == "processing"
+    assert len(clients["lambda"].invocations) == 1
+    payload = clients["lambda"].invocations[0]["Payload"]
+    assert any(f.get("burst_group") == "cue-12.0" for f in payload["frames"])
+    assert len(payload["frames"]) == 3  # 2 uniform + 1 burst
 

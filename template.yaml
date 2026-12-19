@@ -235,6 +235,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /process
             Method: POST
+        Enrich:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /enrich
+            Method: POST
         Status:
           Type: HttpApi
           Properties:
