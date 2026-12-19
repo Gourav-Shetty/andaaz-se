@@ -100,7 +100,13 @@ class RecipeStore:
         item = resp.get("Item")
         return from_dynamo(item) if item else None
 
-    def claim_worker_start(self, job_id: str, *, transcript_key: Optional[str] = None) -> bool:
+    def claim_worker_start(
+        self,
+        job_id: str,
+        *,
+        transcript_key: Optional[str] = None,
+        frames: Optional[list[dict[str, Any]]] = None,
+    ) -> bool:
         """Atomically transition a job into 'processing' once so polling never double-invokes the worker."""
         now = _utc_now()
         update_expr = "SET #s = :processing, worker_started = :true, updated_at = :now"
@@ -113,6 +119,9 @@ class RecipeStore:
         if transcript_key:
             update_expr += ", transcript_key = :tk"
             values[":tk"] = transcript_key
+        if frames is not None:
+            update_expr += ", frames = :frames"
+            values[":frames"] = to_dynamo(frames)
 
         try:
             self._table.update_item(
@@ -127,6 +136,20 @@ class RecipeStore:
             if _is_conditional_check_failed(exc):
                 return False
             raise
+
+    def mark_awaiting_frames(self, job_id: str, *, cues: list[dict[str, Any]], enrich_deadline: str) -> None:
+        """Record cue moments and the deadline before the browser uploads gesture bursts."""
+        self._table.update_item(
+            Key=self._job_key(job_id),
+            UpdateExpression="SET #s = :awaiting, cues = :cues, enrich_deadline = :deadline, updated_at = :now",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":awaiting": "awaiting_frames",
+                ":cues": to_dynamo(cues),
+                ":deadline": enrich_deadline,
+                ":now": _utc_now(),
+            },
+        )
 
     def mark_job_done(self, job_id: str, *, recipe_id: str, title: str, step_count: int) -> None:
         self._table.update_item(

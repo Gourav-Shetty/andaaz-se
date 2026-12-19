@@ -117,3 +117,41 @@ def test_save_and_get_recipe_and_mark_done():
     assert job is not None
     assert job["status"] == "done"
     assert job["step_count"] == 6
+
+
+def test_mark_awaiting_frames_sets_status_and_cues():
+    store = RecipeStore(FakeDynamoTable())
+    store.create_job(
+        job_id="jobA",
+        recipe_id="recA",
+        audio_key="uploads/a.mp3",
+        transcribe_job_name="andaaz-jobA",
+        transcript_key="transcripts/jobA.json",
+    )
+    store.mark_awaiting_frames(
+        "jobA",
+        cues=[{"phrase": "thoda sa", "anchorSec": 12.0, "kind": "quantity"}],
+        enrich_deadline="2026-12-19T13:00:00+00:00",
+    )
+    job = store.get_job("jobA")
+    assert job is not None
+    assert job["status"] == "awaiting_frames"
+    assert job["cues"][0]["phrase"] == "thoda sa"
+    assert job["cues"][0]["anchorSec"] == 12.0
+    assert job["enrich_deadline"] == "2026-12-19T13:00:00+00:00"
+
+
+def test_claim_worker_start_can_replace_frames():
+    store = RecipeStore(FakeDynamoTable())
+    store.create_job(
+        job_id="jobB",
+        recipe_id="recB",
+        audio_key="uploads/b.mp3",
+        transcribe_job_name="andaaz-jobB",
+        transcript_key="transcripts/jobB.json",
+    )
+    assert store.claim_worker_start("jobB", frames=[{"key": "frames/x/frame_000.jpg", "timestamp_sec": 3.0}]) is True
+    job = store.get_job("jobB")
+    assert job is not None
+    assert job["frames"][0]["key"] == "frames/x/frame_000.jpg"
+    assert store.claim_worker_start("jobB", frames=[]) is False
