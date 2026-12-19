@@ -7,6 +7,9 @@
   const KEYFRAME_INTERVAL_SEC = 10;
   const KEYFRAME_MAX_WIDTH = 640;
   const RECENT_KEY = "andaaz_recent_recipes_v1";
+  const ACTIVE_JOB_KEY = "andaaz_active_job_v1";
+  const BURST_OFFSETS = [-1, 0, 1.5];
+  const MAX_BURST_FRAMES = 24;
   const CHECKS_PREFIX = "andaaz_checks_v1_";
   const SCRIPT_MODE_KEY = "andaaz_script_mode_v1";
 
@@ -30,6 +33,7 @@
     ingredientFilter: "all",
     scriptMode: loadScriptMode(),
     pollTimer: null,
+    burstJobId: null,
     elapsedTimer: null,
     startedAtMs: 0,
     activeXhr: null,
@@ -179,6 +183,14 @@
     renderRecent();
   }
 
+  function clearActiveJob() {
+    try {
+      localStorage.removeItem(ACTIVE_JOB_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
   function renderRecent() {
     const wrap = $("recent-recipes-wrap");
     const container = $("recent-recipes-list");
@@ -228,7 +240,40 @@
     return file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name);
   }
 
-  function extractVideoKeyframes(file) {
+  function probeVideoDuration(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.src = url;
+      const cleanup = () => {
+        video.removeAttribute("src");
+        video.load();
+        URL.revokeObjectURL(url);
+      };
+      video.addEventListener(
+        "error",
+        () => {
+          cleanup();
+          resolve(0);
+        },
+        { once: true }
+      );
+      video.addEventListener(
+        "loadedmetadata",
+        () => {
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+          cleanup();
+          resolve(duration);
+        },
+        { once: true }
+      );
+    });
+  }
+
+  function captureFramesAtTimestamps(file, timestamps) {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(file);
       const video = document.createElement("video");
@@ -262,13 +307,6 @@
           }
 
           const duration = video.duration;
-          const step = Math.max(KEYFRAME_INTERVAL_SEC, duration / MAX_KEYFRAMES);
-          const timestamps = [];
-          for (let t = Math.min(2, duration * 0.1); t < duration - 0.5 && timestamps.length < MAX_KEYFRAMES; t += step) {
-            timestamps.push(Number(t.toFixed(1)));
-          }
-          if (!timestamps.length) timestamps.push(Number((duration / 2).toFixed(1)));
-
           const scale = Math.min(1, KEYFRAME_MAX_WIDTH / video.videoWidth);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
@@ -299,9 +337,7 @@
             if (!ok) continue;
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.78));
-            if (blob) {
-              frames.push({ timestampSec: ts, blob, previewUrl: URL.createObjectURL(blob) });
-            }
+            if (blob) frames.push({ timestampSec: ts, blob });
           }
 
           cleanup();
@@ -310,6 +346,19 @@
         { once: true }
       );
     });
+  }
+
+  async function extractVideoKeyframes(file) {
+    const duration = await probeVideoDuration(file);
+    if (!duration) return [];
+    const step = Math.max(KEYFRAME_INTERVAL_SEC, duration / MAX_KEYFRAMES);
+    const timestamps = [];
+    for (let t = Math.min(2, duration * 0.1); t < duration - 0.5 && timestamps.length < MAX_KEYFRAMES; t += step) {
+      timestamps.push(Number(t.toFixed(1)));
+    }
+    if (!timestamps.length) timestamps.push(Number((duration / 2).toFixed(1)));
+    const captured = await captureFramesAtTimestamps(file, timestamps);
+    return captured.map((f) => ({ ...f, previewUrl: URL.createObjectURL(f.blob) }));
   }
 
   function renderCapturedFramesStrip() {
@@ -606,6 +655,63 @@
     }
   }
 
+  async function enrichWithBurstFrames(jobId, cues) {
+    const frames = [];
+    const file = state.selectedFile;
+    const cueList = Array.isArray(cues) ? cues : [];
+    if (file && isVideoCandidate(file) && cueList.length) {
+      const targets = new Map(); // timestampSec -> { phrase, burstGroup }
+      cueList.forEach((cue) => {
+        const anchor = Number(cue.anchorSec);
+        if (!Number.isFinite(anchor)) return;
+        BURST_OFFSETS.forEach((offset) => {
+          const ts = Math.max(0, Number((anchor + offset).toFixed(2)));
+          if (!targets.has(ts)) {
+            targets.set(ts, { phrase: cue.phrase || "", burstGroup: `cue-${anchor}` });
+          }
+        });
+      });
+      const timestamps = Array.from(targets.keys()).slice(0, MAX_BURST_FRAMES);
+      try {
+        const captured = await captureFramesAtTimestamps(file, timestamps);
+        if (captured.length) {
+          const presign = await apiJson("/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fileName: file.name,
+              contentType: file.type || undefined,
+              frameTimestamps: captured.map((c) => c.timestampSec),
+            }),
+          });
+          const uploads = presign.frameUploads || [];
+          await Promise.all(
+            uploads.map((fu, idx) =>
+              captured[idx] ? uploadFrameBlob(fu.uploadUrl, captured[idx].blob) : Promise.resolve()
+            )
+          );
+          uploads.forEach((fu, idx) => {
+            const info = captured[idx] ? targets.get(captured[idx].timestampSec) : null;
+            if (!fu || !info) return;
+            frames.push({
+              key: fu.key,
+              timestampSec: fu.timestampSec,
+              cuePhrase: info.phrase || null,
+              burstGroup: info.burstGroup,
+            });
+          });
+        }
+      } catch {
+        // Best effort: a failed burst never stalls the job.
+      }
+    }
+    await apiJson("/enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, frames }),
+    });
+  }
+
   async function startProcessing(file, titleHint) {
     if (!state.apiBaseUrl) {
       showUploadError("Live API URL is not configured yet. Click “Preview a sample recipe” or run scripts/deploy.ps1.");
@@ -675,6 +781,14 @@
       });
       if (state.cancelled) return;
 
+      try {
+        localStorage.setItem(
+          ACTIVE_JOB_KEY,
+          JSON.stringify({ jobId: started.jobId, recipeId: started.recipeId })
+        );
+      } catch {
+        // Ignore storage failures.
+      }
       pollStatus(started.jobId, started.recipeId);
     } catch (err) {
       if (state.cancelled) return;
@@ -694,6 +808,18 @@
         return;
       }
 
+      if (status.status === "awaiting_frames") {
+        setStage("agent", "active");
+        $("processing-heading").textContent = "Watching her hands to decode “thoda sa”…";
+        if (state.burstJobId !== jobId) {
+          state.burstJobId = jobId;
+          await enrichWithBurstFrames(jobId, status.cues || []);
+          if (state.cancelled) return;
+        }
+        state.pollTimer = setTimeout(() => pollStatus(jobId, status.recipeId || recipeId), POLL_INTERVAL_MS);
+        return;
+      }
+
       if (status.status === "processing") {
         setStage("agent", "active");
         state.pollTimer = setTimeout(() => pollStatus(jobId, status.recipeId || recipeId), POLL_INTERVAL_MS);
@@ -701,6 +827,7 @@
       }
 
       if (status.status === "failed") {
+        clearActiveJob();
         showProcessingError("agent", status.error || "Recipe extraction failed.");
         return;
       }
@@ -711,6 +838,7 @@
         const recipe = await apiJson(`/recipe/${encodeURIComponent(finalId)}`);
         setStage("save", "done");
         stopTimers();
+        clearActiveJob();
         saveRecent(recipe);
         updateUrlRecipeParam(finalId);
         renderRecipe(recipe);
@@ -1175,6 +1303,8 @@
 
   function returnToUpload() {
     state.cancelled = true;
+    state.burstJobId = null;
+    clearActiveJob();
     stopTimers();
     stopLiveRecording(true);
     $("recipe-audio").pause();
@@ -1330,6 +1460,18 @@
         showToast("Copy the address bar URL to share");
       }
     });
+
+    // Resume an in-flight job after a reload
+    try {
+      const active = JSON.parse(localStorage.getItem(ACTIVE_JOB_KEY) || "null");
+      if (active && active.jobId && state.apiBaseUrl) {
+        setView("processing");
+        pollStatus(active.jobId, active.recipeId);
+        return;
+      }
+    } catch {
+      // Ignore storage failures.
+    }
 
     // Direct ?recipe=<id> deep-link
     const params = new URLSearchParams(window.location.search);
