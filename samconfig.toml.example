@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "andaaz-se"
+resolve_s3 = true
+region = "us-east-1"
+confirm_changeset = false
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "BedrockModelId=\"us.amazon.nova-pro-v1:0\" AllowedOrigin=\"*\""

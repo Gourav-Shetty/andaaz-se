@@ -1,0 +1,219 @@
+{
+  "id": "sample-gajar-halwa",
+  "is_sample": true,
+  "title": "Gajar ka Halwa (Dadi’s Andaaz)",
+  "dish_summary": "Slow-roasted red winter carrots cooked in ghee until glossy, reduced gently in full-cream milk, and sweetened by taste rather than strict cups.",
+  "estimated_time": "~45 mins",
+  "servings_note": "4–6 warm bowls",
+  "duration_sec": 97.92,
+  "language": "hi-IN",
+  "model_id": "sample-golden-fixture",
+  "created_at": "2026-12-19T10:30:00+00:00",
+  "frames": [],
+  "pipeline_trace": {
+    "job_id": "sample-preview",
+    "recipe_id": "sample-gajar-halwa",
+    "transcribe_job_name": "andaaz-sample-fixture (preview)",
+    "region": "us-east-1",
+    "model_id": "us.amazon.nova-pro-v1:0 (configured default)",
+    "chunk_count": 4,
+    "frame_count": 0,
+    "processing_sec": 0.0,
+    "audio_prefix": "uploads/",
+    "transcript_prefix": "transcripts/",
+    "frames_prefix": "frames/"
+  },
+  "transcript_preview": "तो आज हम बना रहे हैं घर वाला गाजर का हलवा, बिल्कुल दादी के अंदाज़ से। सबसे पहले एक भारी कढ़ाई लो और medium low flame पर थोड़ा सा घी गरम करो, लगभग दो बड़े चम्मच। अब इसमें एक किलो कद्दूकस की हुई लाल गाजर डालो और अच्छे से चलाते रहो। गाजर को तब तक भूनो जब तक उसमें हल्की सी चमक न आ जाए और कच्ची खुशबू खत्म न हो जाए।",
+  "ingredients": [
+    {
+      "name": "Ghee (clarified butter)",
+      "amount": "thoda sa (~2 tbsp)",
+      "approximate": true,
+      "original_phrase": "थोड़ा सा घी, लगभग दो बड़े चम्मच",
+      "original_roman": "thoda sa ghee, lagbhag do bade chammach",
+      "guidance": "Start with 2 generous tbsp in a heavy kadhai; add 1 more tsp later for gloss if it looks dry."
+    },
+    {
+      "name": "Red carrots (gajar), grated",
+      "amount": "1 kg",
+      "approximate": false,
+      "original_phrase": "एक किलो कद्दूकस की हुई लाल गाजर",
+      "original_roman": "ek kilo kaddukas ki hui laal gajar",
+      "guidance": null
+    },
+    {
+      "name": "Full-cream milk (doodh)",
+      "amount": "500 ml",
+      "approximate": false,
+      "original_phrase": "आधा लीटर full cream milk",
+      "original_roman": "aadha litre full cream milk",
+      "guidance": null
+    },
+    {
+      "name": "Sugar (cheeni)",
+      "amount": "mutthi bhar (andaaz se)",
+      "approximate": true,
+      "original_phrase": "चीनी अंदाज़ से — मुट्ठी भर से शुरू करो",
+      "original_roman": "cheeni andaaz se — mutthi bhar se shuru karo",
+      "guidance": "Start with ~3–4 tbsp (roughly one small handful), let it melt, then taste and adjust."
+    },
+    {
+      "name": "Cardamom powder (elaichi)",
+      "amount": "chutki bhar (a pinch)",
+      "approximate": true,
+      "original_phrase": "चुटकी भर इलायची पाउडर",
+      "original_roman": "chutki bhar elaichi powder",
+      "guidance": "About 1/4 tsp freshly crushed green cardamom seeds."
+    },
+    {
+      "name": "Roasted almonds & cashews (badam, kaju)",
+      "amount": "as needed (garnish)",
+      "approximate": true,
+      "original_phrase": "ऊपर से भुने हुए बादाम काजू",
+      "original_roman": "upar se bhune hue badam kaju",
+      "guidance": "Roughly 2–3 tbsp coarsely chopped, toasted lightly in ghee."
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "title": "Warm ghee in a heavy kadhai",
+      "action_english": "Set a heavy-bottomed kadhai over medium-low heat and gently warm the ghee until melted and shimmering—do not let it smoke.",
+      "original_hindi": "सबसे पहले एक भारी कढ़ाई लो और medium low flame पर थोड़ा सा घी गरम करो, लगभग दो बड़े चम्मच।",
+      "original_roman": "sabse pehle ek bhaari kadhai lo aur medium low flame par thoda sa ghee garam karo, lagbhag do bade chammach.",
+      "start_sec": 7.2,
+      "end_sec": 16.2,
+      "ingredients_used": ["Ghee (clarified butter)"],
+      "heat_or_vessel": "Medium-low flame · heavy-bottomed kadhai",
+      "cues": [
+        {
+          "kind": "technique",
+          "english": "Use a heavy pan so the milk won’t scorch later",
+          "original_hindi": "एक भारी कढ़ाई लो",
+          "original_roman": "ek bhaari kadhai lo",
+          "timestamp_sec": 8.4
+        }
+      ],
+      "tip": null
+    },
+    {
+      "order": 2,
+      "title": "Sauté the grated carrots until glossy",
+      "action_english": "Add the grated red carrots and stir continuously over medium-low heat for 8–10 minutes until they deepen in color, look lightly glossy, and lose their raw smell.",
+      "original_hindi": "अब इसमें एक किलो कद्दूकस की हुई लाल गाजर डालो… गाजर को तब तक भूनो जब तक उसमें हल्की सी चमक न आ जाए और कच्ची खुशबू खत्म न हो जाए।",
+      "original_roman": "ab isme ek kilo kaddukas ki hui laal gajar dalo… gajar ko tab tak bhoono jab tak usme halki si chamak na aa jaye aur kacchhi khushboo khatam na ho jaye.",
+      "start_sec": 16.8,
+      "end_sec": 52.4,
+      "ingredients_used": ["Red carrots (gajar), grated", "Ghee (clarified butter)"],
+      "heat_or_vessel": "Medium-low flame",
+      "cues": [
+        {
+          "kind": "visual",
+          "english": "Carrots turn lightly glossy and deepen in red-orange color",
+          "original_hindi": "हल्की सी चमक न आ जाए",
+          "original_roman": "halki si chamak na aa jaye",
+          "timestamp_sec": 28.4
+        },
+        {
+          "kind": "aroma",
+          "english": "The raw, earthy carrot smell fades completely",
+          "original_hindi": "कच्ची खुशबू खत्म न हो जाए",
+          "original_roman": "kacchhi khushboo khatam na ho jaye",
+          "timestamp_sec": 31.8
+        },
+        {
+          "kind": "timing",
+          "english": "About 8–10 minutes, stirring regularly so it doesn’t catch",
+          "original_hindi": "करीब आठ से दस मिनट लगते हैं, बीच बीच में चलाना मत भूलना",
+          "original_roman": "kareeb aath se das minute lagte hain, beech beech mein chalana mat bhoolna",
+          "timestamp_sec": 36.2
+        },
+        {
+          "kind": "visual",
+          "english": "Moisture dries around the edges of the pan",
+          "original_hindi": "किनारे पर थोड़ा पानी सूख गया है",
+          "original_roman": "kinaare par thoda paani sookh gaya hai",
+          "timestamp_sec": 48.0
+        }
+      ],
+      "tip": "Don’t rush this roast—skipping it leaves a boiled taste instead of that sweet halwa aroma."
+    },
+    {
+      "order": 3,
+      "title": "Slow-simmer in full-cream milk",
+      "action_english": "Pour in the full-cream milk and lower the flame. Simmer uncovered, stirring occasionally, until the milk reduces roughly by half and forms a creamy malai layer along the sides of the kadhai.",
+      "original_hindi": "अब डालो आधा लीटर full cream milk और हल्की आंच पर धीरे धीरे पकने दो। जब दूध लगभग आधा रह जाए और कढ़ाई के किनारों पर मलाई जैसी परत दिखने लगे…",
+      "original_roman": "ab dalo aadha litre full cream milk aur halki aanch par dheere dheere pakne do. jab doodh lagbhag aadha reh jaye aur kadhai ke kinaaron par malai jaisi parat dikhne lage…",
+      "start_sec": 53.2,
+      "end_sec": 71.0,
+      "ingredients_used": ["Full-cream milk (doodh)"],
+      "heat_or_vessel": "Low flame · uncovered",
+      "cues": [
+        {
+          "kind": "visual",
+          "english": "Milk reduces to roughly half its volume",
+          "original_hindi": "जब दूध लगभग आधा रह जाए",
+          "original_roman": "jab doodh lagbhag aadha reh jaye",
+          "timestamp_sec": 64.1
+        },
+        {
+          "kind": "texture",
+          "english": "Creamy malai-like layer forms along the kadhai walls",
+          "original_hindi": "किनारों पर मलाई जैसी परत दिखने लगे",
+          "original_roman": "kinaaron par malai jaisi parat dikhne lage",
+          "timestamp_sec": 67.8
+        }
+      ],
+      "tip": "Scrape that malai ring back into the halwa as you stir—it’s free khoya."
+    },
+    {
+      "order": 4,
+      "title": "Sweeten gradually by taste",
+      "action_english": "Add sugar by feel: start with one small handful (~3–4 tbsp), stir until dissolved and darkened slightly, then taste and add a little more if you like it sweeter.",
+      "original_hindi": "तब डालो चीनी अंदाज़ से। मैं आमतौर पर मुट्ठी भर चीनी से शुरू करती हूं, फिर चख कर थोड़ा और डाल देती हूं।",
+      "original_roman": "tab dalo cheeni andaaz se. main aamtaur par mutthi bhar cheeni se shuru karti hoon, phir chakh kar thoda aur daal deti hoon.",
+      "start_sec": 71.2,
+      "end_sec": 83.4,
+      "ingredients_used": ["Sugar (cheeni)"],
+      "heat_or_vessel": "Low flame",
+      "cues": [
+        {
+          "kind": "technique",
+          "english": "Start conservative, taste after dissolving, then adjust",
+          "original_hindi": "चख कर थोड़ा और डाल देती हूं",
+          "original_roman": "chakh kar thoda aur daal deti hoon",
+          "timestamp_sec": 78.6
+        }
+      ],
+      "tip": "Winter red carrots are naturally sweet, so adding sugar all at once can overpower them."
+    },
+    {
+      "order": 5,
+      "title": "Finish with cardamom, nuts, and the ghee test",
+      "action_english": "Fold in a pinch of crushed cardamom and toasted almonds and cashews. Cook on low until ghee visibly separates around the edges, then serve piping hot.",
+      "original_hindi": "आखिर में चुटकी भर इलायची पाउडर और ऊपर से भुने हुए बादाम काजू डालो, खुशबू कमाल आती है। बस, घी किनारे छोड़ दे तो हलवा तैयार है। गरम गरम परोसो।",
+      "original_roman": "aakhir mein chutki bhar elaichi powder aur upar se bhune hue badam kaju dalo, khushboo kamaal aati hai. bas, ghee kinaare chhod de toh halwa taiyaar hai. garam garam paroso.",
+      "start_sec": 84.2,
+      "end_sec": 97.92,
+      "ingredients_used": ["Cardamom powder (elaichi)", "Roasted almonds & cashews (badam, kaju)"],
+      "heat_or_vessel": "Low flame",
+      "cues": [
+        {
+          "kind": "aroma",
+          "english": "Warm cardamom aroma blooms right away",
+          "original_hindi": "खुशबू कमाल आती है",
+          "original_roman": "khushboo kamaal aati hai",
+          "timestamp_sec": 90.0
+        },
+        {
+          "kind": "visual",
+          "english": "Ghee leaves the edges of the halwa—that’s your sign it’s done",
+          "original_hindi": "घी किनारे छोड़ दे तो हलवा तैयार है",
+          "original_roman": "ghee kinaare chhod de toh halwa taiyaar hai",
+          "timestamp_sec": 94.2
+        }
+      ],
+      "tip": null
+    }
+  ]
+}

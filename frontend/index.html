@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Andaaz Se — Hinglish Cooking Notes to Recipe</title>
+    <meta
+      name="description"
+      content="Turn spoken Hinglish cooking audio or video into a followable recipe that keeps every sensory cue, vague measurement, video keyframe, and original Hindi phrase."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <button type="button" class="brand" id="brand-home" aria-label="Andaaz Se — back to upload">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+              <path
+                d="M16 4c1.8 3.2 6 5.6 6 10.6a6 6 0 1 1-12 0C10 9.6 14.2 7.2 16 4Z"
+                fill="currentColor"
+              />
+              <path d="M6 24h20M9 28h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">Andaaz Se</span>
+            <span class="brand-sub" lang="hi">अंदाज़ से</span>
+          </span>
+        </button>
+
+        <nav class="header-actions" aria-label="Page actions">
+          <button type="button" class="btn btn-quiet" id="header-sample-btn">
+            Preview sample
+          </button>
+          <button type="button" class="btn btn-quiet hidden" id="header-new-btn">
+            New recording
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-content" tabindex="-1">
+      <!-- ==================== VIEW 1: UPLOAD / RECORD ==================== -->
+      <section id="view-upload" class="view view-upload" aria-labelledby="upload-heading">
+        <div class="hero-copy">
+          <p class="eyebrow">Hinglish Cooking Narration to Recipe</p>
+          <h1 id="upload-heading" tabindex="-1">
+            Capture the cook,<br />not just the dish.
+          </h1>
+          <p class="hero-lead">
+            Upload or record a 2–3 minute Hinglish cooking clip. Andaaz Se turns it into clear
+            English steps while keeping every visual cue, “thoda sa” estimate, keyframe gesture,
+            and original Hindi phrase right where it belongs.
+          </p>
+        </div>
+
+        <div class="upload-shell">
+          <div id="api-config-notice" class="notice-banner hidden" role="status">
+            <strong>Live AWS backend isn’t linked yet.</strong>
+            You can still explore the interactive recipe view with the sample below, or run
+            <code>scripts/deploy.ps1</code> after configuring AWS credentials in
+            <code>us-east-1</code>.
+          </div>
+
+          <form id="upload-form" class="card upload-card" novalidate>
+            <div class="mode-tabs" role="tablist" aria-label="Input method">
+              <button type="button" class="mode-tab is-active" role="tab" aria-selected="true" id="tab-upload" data-mode="upload">
+                Upload file
+              </button>
+              <button type="button" class="mode-tab" role="tab" aria-selected="false" id="tab-record" data-mode="record">
+                Record live
+              </button>
+            </div>
+
+            <!-- Upload panel -->
+            <div id="panel-upload">
+              <div
+                id="dropzone"
+                class="dropzone"
+                role="region"
+                aria-label="Audio or video file drop area"
+              >
+                <input
+                  type="file"
+                  id="audio-input"
+                  name="audio"
+                  accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.mp4,.mov,.ogg,.webm,.flac,.amr"
+                  class="sr-only"
+                  aria-describedby="upload-hint upload-error"
+                />
+
+                <div class="dropzone-empty" id="dropzone-empty">
+                  <div class="dropzone-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="22" />
+                    </svg>
+                  </div>
+                  <p class="dropzone-title">Drop your cooking audio or video here</p>
+                  <p class="dropzone-meta" id="upload-hint">
+                    MP3, M4A, WAV, OGG, WebM, FLAC, MP4, or MOV · up to 25 MB<br />
+                    Video clips automatically capture up to 16 keyframes for Bedrock Vision.
+                  </p>
+                  <label for="audio-input" class="btn btn-secondary dropzone-browse">
+                    Choose audio or video
+                  </label>
+                </div>
+
+                <div class="dropzone-selected hidden" id="dropzone-selected">
+                  <div class="selected-file-row">
+                    <div class="file-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 18V5l12-2v13" />
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="16" r="3" />
+                      </svg>
+                    </div>
+                    <div class="file-details">
+                      <p class="file-name" id="selected-file-name"></p>
+                      <p class="file-meta" id="selected-file-meta"></p>
+                    </div>
+                    <button type="button" class="btn btn-quiet btn-sm" id="clear-file-btn">
+                      Change
+                    </button>
+                  </div>
+                  <audio id="upload-preview-audio" controls preload="metadata" class="preview-audio hidden"></audio>
+                  <video id="upload-preview-video" controls playsinline preload="metadata" class="preview-video hidden"></video>
+
+                  <div id="captured-frames-wrap" class="frames-preview hidden">
+                    <p class="frames-preview-label" id="captured-frames-label"></p>
+                    <div id="captured-frames-strip" class="frames-strip"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Record panel -->
+            <div id="panel-record" class="record-panel hidden" role="tabpanel" aria-labelledby="tab-record">
+              <div class="record-box">
+                <video id="live-record-video" autoplay muted playsinline class="live-video hidden"></video>
+                <div class="record-idle" id="record-idle">
+                  <p class="dropzone-title">Record right in the browser</p>
+                  <p class="dropzone-meta">
+                    Use audio for quick voice notes, or video so Bedrock Vision can see “thoda sa” hand gestures and the pan.
+                  </p>
+                  <div class="record-btn-row">
+                    <button type="button" class="btn btn-secondary" id="rec-audio-btn">
+                      Start audio recording
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="rec-video-btn">
+                      Start video recording
+                    </button>
+                  </div>
+                </div>
+                <div class="record-active hidden" id="record-active">
+                  <div class="record-status-pill">
+                    <span class="rec-dot" aria-hidden="true"></span>
+                    <span id="rec-status-text">Recording…</span>
+                    <span class="mono" id="rec-timer">0:00</span>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="rec-stop-btn">
+                    Stop &amp; preview clip
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="title-hint" class="field-label">
+                Dish name <span class="label-optional">(optional)</span>
+              </label>
+              <input
+                type="text"
+                id="title-hint"
+                name="titleHint"
+                maxlength="100"
+                autocomplete="off"
+                placeholder="e.g., Dadi’s Gajar ka Halwa, Tadka Dal"
+                class="text-input"
+              />
+            </div>
+
+            <p id="upload-error" class="inline-error hidden" role="alert"></p>
+
+            <div class="upload-actions">
+              <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
+                Turn into a Recipe
+              </button>
+              <button type="button" class="btn btn-secondary btn-lg" id="sample-btn">
+                Preview a sample recipe
+              </button>
+            </div>
+          </form>
+
+          <div id="recent-recipes-wrap" class="recent-recipes hidden" aria-label="Recent recipes on this device">
+            <p class="recent-label">Recent on this browser</p>
+            <div id="recent-recipes-list" class="recent-chips"></div>
+          </div>
+        </div>
+
+        <ol class="pipeline-strip" aria-label="How Andaaz Se works">
+          <li class="pipeline-item">
+            <span class="pipeline-num">01</span>
+            <div>
+              <h2>Transcribe in Hindi</h2>
+              <p>Amazon Transcribe (<span class="mono">hi-IN</span>) extracts every word with exact timestamps.</p>
+            </div>
+          </li>
+          <li class="pipeline-item">
+            <span class="pipeline-num">02</span>
+            <div>
+              <h2>See &amp; hear the cues</h2>
+              <p>Strands Agents on Bedrock pair transcript chunks with video keyframes to decode “thoda sa”.</p>
+            </div>
+          </li>
+          <li class="pipeline-item">
+            <span class="pipeline-num">03</span>
+            <div>
+              <h2>Cook along by ear</h2>
+              <p>Saved in DynamoDB—toggle Devanagari or Roman Hinglish and jump to any moment.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ==================== VIEW 2: PROCESSING ==================== -->
+      <section id="view-processing" class="view view-processing hidden" aria-labelledby="processing-heading">
+        <div class="card processing-card">
+          <div class="processing-head">
+            <p class="eyebrow">Processing Recording</p>
+            <h1 id="processing-heading" tabindex="-1">Writing down the recipe…</h1>
+            <p class="processing-file" id="processing-file-name"></p>
+          </div>
+
+          <div class="elapsed-row">
+            <span class="elapsed-label">Elapsed</span>
+            <span class="elapsed-time mono" id="elapsed-time">0:00</span>
+          </div>
+
+          <div class="upload-progress-wrap hidden" id="upload-progress-wrap">
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="upload-progress-bar">
+              <div class="progress-fill" id="upload-progress-fill"></div>
+            </div>
+            <span class="progress-pct mono" id="upload-progress-pct">0%</span>
+          </div>
+
+          <ol class="stepper" id="processing-stepper" aria-live="polite">
+            <li class="step-row" data-stage="upload">
+              <span class="step-indicator" aria-hidden="true"></span>
+              <div class="step-copy">
+                <p class="step-title">Upload media &amp; keyframes to S3</p>
+                <p class="step-desc" id="stage-upload-desc">Direct presigned PUT to your private bucket.</p>
+              </div>
+            </li>
+            <li class="step-row" data-stage="transcribe">
+              <span class="step-indicator" aria-hidden="true"></span>
+              <div class="step-copy">
+                <p class="step-title">Transcribe Hinglish narration</p>
+                <p class="step-desc">Amazon Transcribe (<span class="mono">hi-IN</span>) with word-level timestamps.</p>
+              </div>
+            </li>
+            <li class="step-row" data-stage="agent">
+              <span class="step-indicator" aria-hidden="true"></span>
+              <div class="step-copy">
+                <p class="step-title">Extract steps, cues &amp; gestures</p>
+                <p class="step-desc">Strands Agent on Amazon Bedrock reads overlapping chunks + keyframes.</p>
+              </div>
+            </li>
+            <li class="step-row" data-stage="save">
+              <span class="step-indicator" aria-hidden="true"></span>
+              <div class="step-copy">
+                <p class="step-title">Merge &amp; save recipe</p>
+                <p class="step-desc">Deduplicates bilingual ingredients and saves to DynamoDB.</p>
+              </div>
+            </li>
+          </ol>
+
+          <p class="processing-note" id="processing-note">
+            A 2–3 minute recording usually takes 60–90 seconds end to end.
+          </p>
+
+          <div id="processing-error-box" class="error-box hidden" role="alert">
+            <p class="error-title">Couldn’t finish this recipe</p>
+            <p class="error-message" id="processing-error-msg"></p>
+            <div class="error-actions">
+              <button type="button" class="btn btn-primary" id="retry-upload-btn">Try another file</button>
+            </div>
+          </div>
+
+          <div class="processing-footer">
+            <button type="button" class="btn btn-quiet" id="cancel-processing-btn">Cancel &amp; start over</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: RECIPE ==================== -->
+      <section id="view-recipe" class="view view-recipe hidden" data-script-mode="both" aria-labelledby="recipe-title">
+        <div id="sample-banner" class="sample-banner hidden" role="note">
+          <div>
+            <strong>Sample Recipe Preview</strong> —
+            <span>Loaded locally from the golden Gajar ka Halwa fixture so you can test bilingual cues, timestamps, and checklist.</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="sample-banner-upload-btn">
+            Upload real audio
+          </button>
+        </div>
+
+        <header class="recipe-hero">
+          <div class="recipe-hero-main">
+            <p class="eyebrow" id="recipe-eyebrow">Recorded Kitchen Recipe</p>
+            <h1 id="recipe-title" tabindex="-1"></h1>
+            <p class="recipe-summary" id="recipe-summary"></p>
+            <ul class="recipe-meta" id="recipe-meta" aria-label="Recipe details"></ul>
+          </div>
+
+          <div class="recipe-toolbar no-print" aria-label="Recipe actions">
+            <div class="script-toggle" role="group" aria-label="Quote script display">
+              <button type="button" class="script-btn is-active" data-script="both" aria-pressed="true">Both</button>
+              <button type="button" class="script-btn" data-script="roman" aria-pressed="false">Roman</button>
+              <button type="button" class="script-btn" data-script="devanagari" aria-pressed="false" lang="hi">हिन्दी</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-md-btn">
+              Copy Markdown
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="share-link-btn">
+              Share link
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="print-btn">
+              Print / PDF
+            </button>
+          </div>
+        </header>
+
+        <!-- Sticky audio bar -->
+        <div class="audio-bar card no-print" id="audio-bar" aria-label="Recording playback">
+          <audio id="recipe-audio" preload="metadata"></audio>
+          <button
+            type="button"
+            class="play-btn"
+            id="audio-play-btn"
+            aria-label="Play recording"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" id="play-icon">
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
+            </svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" id="pause-icon" class="hidden">
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </svg>
+          </button>
+
+          <div class="audio-timeline">
+            <div class="audio-times">
+              <span class="mono" id="audio-current">0:00</span>
+              <span class="audio-status-label" id="audio-status-label">Click any timestamp below to jump straight to that moment</span>
+              <span class="mono" id="audio-duration">0:00</span>
+            </div>
+            <label for="audio-scrubber" class="sr-only">Seek audio position</label>
+            <input
+              type="range"
+              id="audio-scrubber"
+              class="audio-scrubber"
+              min="0"
+              max="100"
+              value="0"
+              step="0.1"
+            />
+          </div>
+        </div>
+
+        <div class="recipe-grid">
+          <!-- Left Rail: Ingredients -->
+          <aside class="ingredients-col" aria-labelledby="ingredients-heading">
+            <div class="card ingredients-card">
+              <div class="section-head">
+                <h2 id="ingredients-heading">Ingredients</h2>
+                <span class="count-pill mono" id="ingredients-count">0</span>
+              </div>
+
+              <div class="filter-tabs no-print" role="group" aria-label="Filter ingredients">
+                <button type="button" class="filter-tab is-active" data-filter="all" aria-pressed="true">
+                  All
+                </button>
+                <button type="button" class="filter-tab" data-filter="approx" aria-pressed="false">
+                  Andaaz se only
+                </button>
+              </div>
+
+              <ul class="ingredient-list" id="ingredient-list"></ul>
+              <p class="empty-filter hidden" id="ingredients-empty">No approximate ingredients in this recipe.</p>
+            </div>
+          </aside>
+
+          <!-- Right Column: Steps -->
+          <div class="steps-col" aria-labelledby="steps-heading">
+            <div class="section-head steps-head">
+              <h2 id="steps-heading">Method</h2>
+              <span class="progress-text mono" id="steps-progress">0 / 0 done</span>
+            </div>
+
+            <ol class="steps-list" id="steps-list"></ol>
+
+            <details class="transcript-panel card" id="transcript-panel">
+              <summary>Transcript preview (<span class="mono" id="transcript-lang">hi-IN</span>)</summary>
+              <p class="transcript-text" id="transcript-preview" lang="hi"></p>
+            </details>
+
+            <details class="transcript-panel aws-trace-panel card no-print" id="aws-trace-panel">
+              <summary>AWS Pipeline Trace</summary>
+              <dl class="trace-grid" id="aws-trace-grid"></dl>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="frame-lightbox" class="frame-lightbox" aria-label="Enlarged cooking keyframe">
+      <div class="lightbox-inner">
+        <img id="lightbox-img" src="" alt="Video keyframe" />
+        <div class="lightbox-bar">
+          <p id="lightbox-caption"></p>
+          <button type="button" class="btn btn-secondary btn-sm" id="lightbox-close-btn">Close</button>
+        </div>
+      </div>
+    </dialog>
+
+    <footer class="site-footer no-print">
+      <div class="container footer-inner">
+        <p><strong>Andaaz Se</strong> — Built for WeMakeDevs Winter Hacks 2026</p>
+        <p class="footer-stack">S3 · CloudFront · API Gateway · Lambda · Transcribe · Strands Agents (Bedrock) · DynamoDB · SAM</p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="config.js" onerror="window.ANDAAZ_CONFIG = window.ANDAAZ_CONFIG || { apiBaseUrl: '', featuredRecipeId: '' };"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

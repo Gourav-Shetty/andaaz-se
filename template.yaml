@@ -1,0 +1,305 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Andaaz Se — Hinglish cooking narration + video keyframes to recipe (Winter Hacks 2026)
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-pro-v1:0
+    Description: Multimodal Bedrock model or inference profile ID (e.g. us.amazon.nova-pro-v1:0 or us.anthropic.claude-3-5-sonnet-20241022-v2:0)
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS origin allowed to invoke the API and upload audio/frames (tighten to FrontendUrl after first deploy if desired)
+  ChunkSeconds:
+    Type: Number
+    Default: 30
+    Description: Target transcript chunk window size in seconds
+  OverlapSeconds:
+    Type: Number
+    Default: 5
+    Description: Overlap between adjacent transcript chunks in seconds
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Architectures:
+      - x86_64
+    Tracing: PassThrough
+    Environment:
+      Variables:
+        DATA_BUCKET: !Ref DataBucket
+        TABLE_NAME: !Ref RecipesTable
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+        CHUNK_SECONDS: !Ref ChunkSeconds
+        OVERLAP_SECONDS: !Ref OverlapSeconds
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - "*"
+            AllowedMethods:
+              - PUT
+              - GET
+              - HEAD
+            AllowedOrigins:
+              - !Ref AllowedOrigin
+            ExposedHeaders:
+              - ETag
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireTempUploadsAfter30Days
+            Status: Enabled
+            Prefix: uploads/
+            ExpirationInDays: 30
+          - Id: ExpireTranscriptsAfter30Days
+            Status: Enabled
+            Prefix: transcripts/
+            ExpirationInDays: 30
+          - Id: ExpireFramesAfter30Days
+            Status: Enabled
+            Prefix: frames/
+            ExpirationInDays: 30
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-frontend-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: FrontendS3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: FrontendS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+          # AWS managed CachingOptimized policy
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 60
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 60
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
+
+  RecipesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Accept
+        MaxAge: 600
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      CodeUri: backend/
+      Handler: src.handlers.api_handler
+      MemorySize: 256
+      Timeout: 25
+      Environment:
+        Variables:
+          WORKER_FUNCTION_NAME: !Sub "${AWS::StackName}-worker"
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RecipesTable
+        - Statement:
+            - Sid: AudioFramesAndTranscriptS3Access
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource:
+                - !Sub "${DataBucket.Arn}/uploads/*"
+                - !Sub "${DataBucket.Arn}/transcripts/*"
+                - !Sub "${DataBucket.Arn}/frames/*"
+            - Sid: TranscribeBatchAccess
+              Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
+              Resource: "*"
+            - Sid: AsyncWorkerInvoke
+              Effect: Allow
+              Action:
+                - lambda:InvokeFunction
+              Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-worker"
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+        UploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /upload-url
+            Method: POST
+        Process:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /process
+            Method: POST
+        Status:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /status/{job}
+            Method: GET
+        Recipe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /recipe/{id}
+            Method: GET
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-worker"
+      CodeUri: backend/
+      Handler: src.handlers.worker_handler
+      MemorySize: 1024
+      Timeout: 300
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RecipesTable
+        - Statement:
+            - Sid: ReadTranscriptsAndFramesFromS3
+              Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource:
+                - !Sub "${DataBucket.Arn}/transcripts/*"
+                - !Sub "${DataBucket.Arn}/frames/*"
+            - Sid: BedrockStrandsInvoke
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - bedrock:Converse
+                - bedrock:ConverseStream
+              Resource:
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+                - "arn:aws:bedrock:*::foundation-model/amazon.nova-*"
+                - "arn:aws:bedrock:*::foundation-model/anthropic.claude-*"
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the API Gateway HTTP API
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FrontendUrl:
+    Description: Public CloudFront HTTPS URL for Andaaz Se
+    Value: !Sub "https://${FrontendDistribution.DomainName}"
+  DistributionId:
+    Description: CloudFront distribution ID (for cache invalidation)
+    Value: !Ref FrontendDistribution
+  FrontendBucketName:
+    Description: Private S3 bucket holding static frontend assets
+    Value: !Ref FrontendBucket
+  DataBucketName:
+    Description: Private S3 bucket holding audio uploads, video keyframes, and Transcribe output
+    Value: !Ref DataBucket
+  TableName:
+    Description: DynamoDB table storing jobs and recipes
+    Value: !Ref RecipesTable
+  WorkerFunctionName:
+    Description: Async Strands worker Lambda function name
+    Value: !Ref WorkerFunction

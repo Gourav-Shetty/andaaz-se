@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# AWS / SAM
+.aws-sam/
+samconfig.toml
+frontend/config.js
+.build/
+
+# Local secrets & env
+.env
+.env.*
+*.pem
+credentials
+
+# Generated audio samples (keep scripts & transcripts)
+samples/*.mp3
+samples/*.wav
+samples/*.m4a
+samples/*.mp4
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local handoff note (keep on disk, not in public repo)
+HANDOFF.md
