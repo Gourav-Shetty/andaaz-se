@@ -25,9 +25,10 @@ Rules:
 3. ALWAYS also fill `original_roman` with a natural, readable Romanized Hinglish transliteration of `original_hindi` / `original_phrase` (e.g. "हल्की सी चमक न आ जाए" -> "halki si chamak na aa jaye"), keeping English words in English.
 4. Flag vague/approximate measurements (`thoda sa`, `andaaz se`, `swad anusaar`, `mutthi bhar`, `chutki bhar`, `थोड़ा सा`, `अंदाज़ से`, `स्वादानुसार`, `as needed`, `to taste`) with `approximate: true` AND include a practical `guidance` guess for a first-timer (for example: "Start with ~1 tsp; add more if the pan looks dry").
 5. Capture sensory cues faithfully — `visual` (color, gloss, oil separating), `aroma` (raw smell fading, roasted fragrance), `texture` (soft, thickened, crumbly), `sound` (spluttering, crackling), `timing`, and `technique`.
-6. When video keyframes are attached, inspect the pan, ingredient color/gloss, oil separation, and the cook's hand/spoon gesture! Add a concise `visual_note` describing what the frame confirms (and refine vague quantity `guidance` if a spoon, handful, or bowl is visible). Set `frame_key` and `frame_timestamp_sec` to the matching frame when relevant.
-7. Anchor every step's `start_sec`, `end_sec`, and cue `timestamp_sec` to the `[MM:SS.d - MM:SS.d]` timestamps provided in the transcript chunk (convert MM:SS.d into seconds as a float).
-8. Do NOT invent steps or ingredients not supported by the chunk. If a chunk contains only greeting or chatter, return empty `steps` and `ingredients`.
+6. When video keyframes are attached, you MUST populate `visual_note` on every step with 1 concrete sentence describing what is visible in the matching frame (pan contents, ingredient color/gloss, oil/ghee separation, vessel, or hand/spoon quantity estimate). Use the image to ground vague quantity `guidance` (for example: "Frame shows ~2 tbsp oil shimmering in the kadhai"). Set `frame_key` and `frame_timestamp_sec` to the matching frame when relevant.
+7. Never repeat the same word in parentheses on ingredient names (write `Paneer`, not `Paneer (paneer)`; write `Vinegar`, not `Vinegar (vinegar)`). Only add parentheses when translating Hindi <-> English (e.g. `Bell peppers (shimla mirch)`).
+8. Anchor every step's `start_sec`, `end_sec`, and cue `timestamp_sec` to the `[MM:SS.d - MM:SS.d]` timestamps provided in the transcript chunk (convert MM:SS.d into seconds as a float).
+9. Do NOT invent steps or ingredients not supported by the chunk. If a chunk contains only greeting or chatter, return empty `steps` and `ingredients`.
 """
 
 EDITORIAL_SYSTEM_PROMPT = """You are Andaaz Se's final recipe editor. You receive a dish's already-ordered English steps and consolidated ingredients extracted from Hinglish narration.
@@ -172,7 +173,8 @@ def build_chunk_prompt(
 ) -> str:
     hint_line = f"User dish hint: {title_hint.strip()}\n" if title_hint and title_hint.strip() else ""
     frame_line = (
-        f"Attached keyframes: {frames_count} JPEG image(s) captured from the cooking video around this window.\n"
+        f"Attached keyframes: {frames_count} JPEG image(s) from the cooking video around this window. "
+        f"You MUST inspect them and fill `visual_note` on each step describing what the pan/ingredients/gesture actually show.\n"
         if frames_count > 0
         else ""
     )

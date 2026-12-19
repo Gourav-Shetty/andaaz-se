@@ -224,3 +224,28 @@ def test_attach_nearest_frames_and_roman_preservation():
     assert attached[0].original_roman == "thoda sa ghee"
     assert detect_approximate("2 tbsp", None, "thoda sa") is True
 
+
+def test_merge_dedupes_zero_duration_boundary_step_and_redundant_parens():
+    s_edge = Step(
+        order=1,
+        title="Add and toss paneer cubes",
+        action_english="Add paneer cubes and toss gently.",
+        start_sec=36.2,
+        end_sec=36.2,
+    )
+    s_full = Step(
+        order=2,
+        title="Add paneer and toss",
+        action_english="Add paneer pieces and toss gently in the masala.",
+        original_hindi="फिर पनीर के पीस डालकर हल्के हाथों से टॉस कीजिए",
+        original_roman="phir paneer ke pees dalkar halke hathon se toss kijiye",
+        start_sec=36.2,
+        end_sec=40.5,
+    )
+    merged = merge_steps([s_edge, s_full], duration_sec=62.0)
+    assert len(merged) == 1
+    assert merged[0].end_sec == 40.5
+
+    ings = consolidate_ingredients([Ingredient(name="Paneer (paneer)", amount="as needed")])
+    assert ings[0].name == "Paneer"
+

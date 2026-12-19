@@ -191,13 +191,25 @@ def _has_numeric_amount(amount: str) -> bool:
     return bool(re.search(r"\d", amount or ""))
 
 
+def _clean_redundant_parens(name: str) -> str:
+    """Turn 'Paneer (paneer)' into 'Paneer' while preserving real translations like 'Salt (namak)'."""
+    def _repl(match: re.Match[str]) -> str:
+        inner = match.group(1).strip()
+        outer_prefix = name[: match.start()].strip()
+        if _normalize_text(inner) and _normalize_text(inner) == _normalize_text(outer_prefix):
+            return ""
+        return match.group(0)
+
+    return re.sub(r"\s*\(([^)]+)\)", _repl, name).strip()
+
+
 def consolidate_ingredients(ingredients: Iterable[Ingredient]) -> list[Ingredient]:
     """Deduplicate ingredients across chunks while preserving vague markers and Hindi quotes."""
     grouped: dict[str, Ingredient] = {}
     order: list[str] = []
 
     for item in ingredients:
-        name = (item.name or "").strip()
+        name = _clean_redundant_parens((item.name or "").strip())
         if not name:
             continue
         amount = (item.amount or "as needed").strip()
@@ -297,6 +309,8 @@ def _steps_are_duplicates(a: Step, b: Step) -> bool:
     hindi_sim = _jaccard(_content_tokens(a.original_hindi), _content_tokens(b.original_hindi))
 
     if time_overlap >= 0.45 and (action_sim >= 0.42 or title_sim >= 0.5 or hindi_sim >= 0.5):
+        return True
+    if abs(a.start_sec - b.start_sec) <= 2.5 and (title_sim >= 0.4 or action_sim >= 0.4):
         return True
     if abs(a.start_sec - b.start_sec) <= 6.0 and _normalize_text(a.title) == _normalize_text(b.title):
         return True

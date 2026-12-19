@@ -134,6 +134,10 @@ button {
   outline-offset: 2px;
 }
 
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1166,6 +1170,10 @@ button {
   font-size: 0.82rem;
   color: var(--color-text-primary);
   overflow-wrap: break-word;
+}
+
+.trace-item:last-child {
+  grid-column: 1 / -1;
 }
 
 /* Lightbox dialog */
