@@ -1,16 +1,149 @@
-/* ==================== v2: motion + polish (additive to styles.css) ==================== */
+/* ==================== v2.5: Framer-grade motion + editorial polish ==================== */
 
-/* ---- Polish fixes ---- */
+:root {
+  --spring-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --sticky-offset: 118px;
+}
+
+html {
+  scroll-padding-top: var(--sticky-offset);
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: clip;
+}
+
+/* ---- Prevent mobile horizontal overflow on grid children & long titles ---- */
+.recipe-grid,
+.ingredients-col,
+.steps-col,
+.step-card,
+.step-burst-block,
+.burst-strip,
+.burst-frame-btn,
+.cues-grid,
+.cue-card,
+.recent-chips {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.recent-chips .btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  line-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.cues-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+
+.burst-phrase {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+/* ---- Subtle Ambient Kitchen Aura (warm saffron & cardamom) ---- */
+.ambient-aura {
+  position: fixed;
+  inset: -15% -10% auto -10%;
+  height: 70vh;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(45% 55% at 18% 22%, rgba(178, 67, 25, 0.085), transparent 72%),
+    radial-gradient(38% 48% at 84% 16%, rgba(212, 146, 36, 0.105), transparent 72%),
+    radial-gradient(36% 42% at 52% 4%, rgba(35, 76, 49, 0.045), transparent 75%);
+  animation: aura-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes aura-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-1.5%, 1.8%, 0) scale(1.03); }
+  100% { transform: translate3d(1.5%, -0.8%, 0) scale(1.01); }
+}
+
+/* ---- Brand icon breathing flame ---- */
+.brand-mark {
+  transition: transform 280ms var(--spring-snappy), box-shadow 280ms ease;
+}
+
+.brand:hover .brand-mark {
+  transform: translateY(-1px) scale(1.05);
+  box-shadow: 0 6px 18px -6px rgba(178, 67, 25, 0.45);
+}
+
+.brand-mark svg {
+  transform-origin: center bottom;
+  animation: flame-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes flame-breathe {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.05, 1.07) rotate(-1.5deg); }
+}
+
+/* ---- Dynamic sticky fix: only stick when entire Ingredients card fits viewport ---- */
+.ingredients-col {
+  position: static;
+}
+
+.ingredients-col.is-sticky-fit {
+  position: sticky;
+  top: 6rem;
+}
+
 .ingredients-card {
   max-height: none;
   overflow: visible;
   overscroll-behavior: auto;
+  padding: 1.2rem;
 }
 
+.ingredient-list {
+  gap: 0.6rem;
+}
+
+.ingredient-item {
+  padding-bottom: 0.6rem;
+}
+
+/* ---- Scroll offset so sticky audio player never covers step titles ---- */
+.step-card {
+  scroll-margin-top: 112px;
+  transition:
+    transform 260ms var(--spring-snappy),
+    box-shadow 260ms var(--spring-snappy),
+    border-color 220ms ease,
+    opacity 220ms ease;
+}
+
+.step-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 4px rgba(36, 28, 20, 0.05), 0 16px 32px -16px rgba(36, 28, 20, 0.22);
+}
+
+.step-card.is-completed:hover {
+  transform: none;
+}
+
+/* ---- Focus & Tap Targets ---- */
 :focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+h1[tabindex="-1"]:focus {
+  outline: none;
 }
 
 #recipe-title {
@@ -22,7 +155,8 @@
 .btn,
 .filter-tab,
 .script-btn,
-.timestamp-btn {
+.timestamp-btn,
+.mode-tab {
   min-height: 44px;
 }
 
@@ -37,11 +171,24 @@
   }
 }
 
-/* ---- Keyframes ---- */
+/* ---- Framer-style Hero Word Blur-Spring Entrance ---- */
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -49,60 +196,308 @@
   }
 }
 
-@keyframes pulse-row {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(178, 67, 25, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(178, 67, 25, 0.08);
-  }
-}
-
-@keyframes confetti-fly {
-  from {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  to {
-    transform: translate(var(--dx, 0), calc(var(--dy, -80px) + 220px)) rotate(var(--rot, 180deg));
-    opacity: 0;
-  }
-}
-
-/* ---- Entrances ---- */
 .hero-copy .eyebrow {
-  animation: rise-in 0.5s both;
+  animation: rise-in 0.55s var(--spring-out) both;
 }
 
-.hero-copy h1 {
-  animation: rise-in 0.6s both;
-  animation-delay: 0.08s;
+.hero-word {
+  display: inline-block;
+  animation: word-in 0.72s var(--spring-out) both;
+  animation-delay: calc(80ms + var(--w, 0) * 65ms);
+}
+
+.hero-word-accent {
+  color: var(--color-accent);
+  font-style: italic;
 }
 
 .hero-copy .hero-lead {
-  animation: rise-in 0.6s both;
-  animation-delay: 0.16s;
+  animation: rise-in 0.65s var(--spring-out) both;
+  animation-delay: 0.42s;
 }
 
 .upload-shell {
-  animation: rise-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: 0.22s;
+  animation: rise-in 0.78s var(--spring-out) both;
+  animation-delay: 0.48s;
+}
+
+.upload-card {
+  border-color: rgba(213, 196, 168, 0.85);
+  box-shadow:
+    0 1px 2px rgba(36, 28, 20, 0.04),
+    0 18px 44px -22px rgba(36, 28, 20, 0.22);
+}
+
+.pipeline-item {
+  animation: rise-in 0.65s var(--spring-out) both;
+  animation-delay: calc(0.62s + var(--p, 0) * 90ms);
+  transition: transform 240ms var(--spring-snappy);
+}
+
+.pipeline-item:hover {
+  transform: translateY(-2px);
+}
+
+/* ---- Shared-element layoutId-style sliding pill indicator ---- */
+.has-sliding-pill {
+  position: relative;
+  isolation: isolate;
+}
+
+.sliding-pill {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  bottom: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 3px rgba(36, 28, 20, 0.12), 0 4px 10px -4px rgba(36, 28, 20, 0.1);
+  transition:
+    transform 340ms var(--spring-snappy),
+    width 340ms var(--spring-snappy);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.has-sliding-pill > button {
+  position: relative;
+  z-index: 1;
+  transition: color 200ms ease;
+}
+
+.has-sliding-pill.pill-ready > button.is-active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---- Scroll-linked reading progress hairline on sticky audio bar ---- */
+.audio-bar {
+  overflow: hidden;
+  border-top: 0;
+}
+
+.scroll-progress-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-p, 0));
+  background: linear-gradient(90deg, var(--color-accent), #d4891a, var(--color-cue));
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* ---- Live Sound-Wave Equalizer ---- */
+.audio-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.eq-bars {
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.audio-bar.is-audio-playing .eq-bars {
+  display: inline-flex;
+}
+
+.eq-bars span {
+  width: 2.5px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--color-accent);
+  animation: eq-bounce 780ms ease-in-out infinite;
+}
+
+.eq-bars span:nth-child(2) { animation-delay: 160ms; }
+.eq-bars span:nth-child(3) { animation-delay: 320ms; }
+
+@keyframes eq-bounce {
+  0%, 100% { height: 3px; }
+  50% { height: 12px; }
+}
+
+/* ---- Gesture Burst 3-Frame Filmstrip (v2 showcase!) ---- */
+.step-burst-block {
+  margin: 0.85rem 0;
+  padding: 0.78rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--color-bg-subtle) 0%, #f9f2e6 100%);
+  border: 1px solid var(--color-border-strong);
+}
+
+.burst-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.burst-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+}
+
+.burst-phrase {
+  font-family: var(--font-hindi);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.burst-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  align-items: stretch;
+}
+
+.burst-frame-btn {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-surface);
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  position: relative;
+  display: block;
+  transition: transform 260ms var(--spring-snappy), box-shadow 260ms ease, border-color 220ms ease;
+}
+
+.burst-frame-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  border-color: var(--color-accent);
+  box-shadow: 0 10px 22px -12px rgba(36, 28, 20, 0.35);
+}
+
+.burst-frame-btn img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  transition: transform 360ms var(--spring-out);
+}
+
+.burst-frame-btn:hover img {
+  transform: scale(1.05);
+}
+
+.burst-frame-meta {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.burst-role-tag,
+.burst-ts-tag {
+  background: rgba(36, 28, 20, 0.82);
+  color: #fffdf8;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.burst-vision-note {
+  margin-top: 0.55rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.burst-vision-note strong {
+  color: var(--color-accent-hover);
+  font-weight: 700;
+}
+
+/* ---- Single keyframe 3D tilt + zoom ---- */
+.step-frame-btn {
+  transform-style: preserve-3d;
+  transition: transform 240ms var(--spring-snappy), box-shadow 240ms ease;
+}
+
+.step-frame-btn img {
+  transition: transform 380ms var(--spring-out);
+}
+
+.step-frame-btn:hover img {
+  transform: scale(1.045);
+}
+
+/* ---- Processing active row shimmer + pulse ---- */
+@keyframes pulse-row {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(178, 67, 25, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(178, 67, 25, 0.08);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.step-row {
+  padding: 0.55rem 0.7rem;
+  margin: 0 -0.7rem;
+  border-radius: var(--radius-md);
+  transition: opacity 260ms ease, background-color 260ms ease;
 }
 
 .step-row.is-active {
-  animation: pulse-row 1.8s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    rgba(250, 234, 226, 0.45) 25%,
+    rgba(255, 253, 248, 0.85) 50%,
+    rgba(250, 234, 226, 0.45) 75%
+  );
+  background-size: 200% 100%;
+  animation: pulse-row 2s ease-in-out infinite, shimmer-sweep 2.4s linear infinite;
 }
 
-/* ---- Reveal on scroll into view (opt-in, JS adds the classes) ---- */
+/* ---- Safe Scroll Reveal (never permanently hidden!) ---- */
 .is-reveal {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(14px) scale(0.992);
 }
 
 .step-card.is-reveal {
-  transition: opacity 0.45s ease, transform 0.45s ease;
-  transition-delay: calc(var(--i, 0) * 60ms);
+  transition:
+    opacity 0.5s var(--spring-out),
+    transform 0.5s var(--spring-out);
+  transition-delay: calc(min(var(--i, 0), 4) * 55ms);
 }
 
 .is-reveal.is-in {
@@ -110,21 +505,28 @@
   transform: none;
 }
 
-/* ---- Confetti bits ---- */
-.confetti-bit {
-  position: fixed;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  pointer-events: none;
-  z-index: 9999;
-  animation: confetti-fly 900ms ease-out forwards;
+/* ---- Tactile Primary & Secondary Buttons (Magnetic + Spotlight) ---- */
+.btn {
+  transition:
+    transform 220ms var(--spring-snappy),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 220ms ease;
 }
 
-/* ---- Primary button spotlight ---- */
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .btn-primary {
   position: relative;
   overflow: hidden;
+  box-shadow: 0 4px 14px -4px rgba(178, 67, 25, 0.45);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 8px 22px -6px rgba(178, 67, 25, 0.55);
 }
 
 .btn-primary::after {
@@ -132,9 +534,9 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    120px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 253, 248, 0.25),
-    transparent 60%
+    130px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 253, 248, 0.28),
+    transparent 62%
   );
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -145,12 +547,122 @@
   opacity: 1;
 }
 
+/* ---- Spring Lightbox Dialog ---- */
+.frame-lightbox[open] {
+  animation: lightbox-in 260ms var(--spring-out) both;
+}
+
+.frame-lightbox[open]::backdrop {
+  animation: backdrop-fade 220ms ease both;
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes backdrop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- Smooth Details Disclosure ---- */
+details[open] > *:not(summary) {
+  animation: rise-in 260ms var(--spring-out) both;
+}
+
+/* ---- Animated Toast ---- */
+.toast {
+  display: block;
+  opacity: 0;
+  transform: translateX(-50%) translateY(18px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 220ms ease,
+    transform 320ms var(--spring-snappy);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* ---- Confetti bits ---- */
+@keyframes confetti-fly {
+  from {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx, 0), calc(var(--dy, -80px) + 250px)) rotate(var(--rot, 180deg)) scale(0.7);
+    opacity: 0;
+  }
+}
+
+.confetti-bit {
+  position: fixed;
+  width: var(--sz, 8px);
+  height: var(--sz, 8px);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  animation: confetti-fly 980ms cubic-bezier(0.22, 0.72, 0.28, 1) forwards;
+}
+
+/* ---- Mobile tuning for 3-frame burst strip ---- */
+@media (max-width: 560px) {
+  .burst-strip {
+    gap: 0.35rem;
+  }
+
+  .burst-role-tag {
+    display: none;
+  }
+
+  .burst-ts-tag {
+    font-size: 0.64rem;
+    padding: 0.08rem 0.3rem;
+  }
+
+  .burst-frame-meta {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+  }
+
+  .step-card {
+    overflow: hidden;
+  }
+
+  .audio-status-wrap {
+    display: none;
+  }
+}
+
 /* ---- Print: never hide unrevealed content ---- */
 @media print {
+  .ambient-aura,
+  .scroll-progress-rail,
+  .eq-bars,
+  .sliding-pill {
+    display: none !important;
+  }
+
   .is-reveal {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+  }
+
+  .step-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
   }
 }
 
@@ -166,5 +678,9 @@
   .is-reveal {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .ambient-aura {
+    display: none;
   }
 }

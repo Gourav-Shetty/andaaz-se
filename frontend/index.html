@@ -6,7 +6,7 @@
     <title>Andaaz Se — Hinglish Cooking Notes to Recipe</title>
     <meta
       name="description"
-      content="Turn spoken Hinglish cooking audio or video into a followable recipe that keeps every sensory cue, vague measurement, video keyframe, and original Hindi phrase."
+      content="Turn spoken Hinglish cooking audio or video into a followable recipe that keeps every sensory cue, vague measurement, gesture burst, and original Hindi phrase."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,10 +14,11 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="v2.css" />
+    <link rel="stylesheet" href="styles.css?v=2.5" />
+    <link rel="stylesheet" href="v2.css?v=2.5" />
   </head>
   <body>
+    <div class="ambient-aura" aria-hidden="true"></div>
     <a class="skip-link" href="#main-content">Skip to content</a>
 
     <header class="site-header">
@@ -54,13 +55,19 @@
       <section id="view-upload" class="view view-upload" aria-labelledby="upload-heading">
         <div class="hero-copy">
           <p class="eyebrow">Hinglish Cooking Narration to Recipe</p>
-          <h1 id="upload-heading" tabindex="-1">
-            Capture the cook,<br />not just the dish.
+          <h1 id="upload-heading" tabindex="-1" class="hero-words">
+            <span class="hero-word" style="--w:0">Capture</span>
+            <span class="hero-word" style="--w:1">the</span>
+            <span class="hero-word hero-word-accent" style="--w:2">cook,</span><br />
+            <span class="hero-word" style="--w:3">not</span>
+            <span class="hero-word" style="--w:4">just</span>
+            <span class="hero-word" style="--w:5">the</span>
+            <span class="hero-word" style="--w:6">dish.</span>
           </h1>
           <p class="hero-lead">
             Upload or record a 2–3 minute Hinglish cooking clip. Andaaz Se turns it into clear
-            English steps while keeping every visual cue, “thoda sa” estimate, keyframe gesture,
-            and original Hindi phrase right where it belongs.
+            English steps while keeping every visual cue, “thoda sa” estimate, cue-anchored gesture
+            burst, and original Hindi phrase right where it belongs.
           </p>
         </div>
 
@@ -73,7 +80,7 @@
           </div>
 
           <form id="upload-form" class="card upload-card" novalidate>
-            <div class="mode-tabs" role="tablist" aria-label="Input method">
+            <div class="mode-tabs has-sliding-pill" role="tablist" aria-label="Input method">
               <button type="button" class="mode-tab is-active" role="tab" aria-selected="true" id="tab-upload" data-mode="upload">
                 Upload file
               </button>
@@ -110,7 +117,7 @@
                   <p class="dropzone-title">Drop your cooking audio or video here</p>
                   <p class="dropzone-meta" id="upload-hint">
                     MP3, M4A, WAV, OGG, WebM, FLAC, MP4, or MOV · up to 25 MB<br />
-                    Video clips automatically capture up to 16 keyframes for Bedrock Vision.
+                    Video clips capture keyframes + 3-frame bursts at spoken cues for Bedrock Vision.
                   </p>
                   <label for="audio-input" class="btn btn-secondary dropzone-browse">
                     Choose audio or video
@@ -186,7 +193,7 @@
                 name="titleHint"
                 maxlength="100"
                 autocomplete="off"
-                placeholder="e.g., Dadi’s Gajar ka Halwa, Tadka Dal"
+                placeholder="e.g., Gajar ka Halwa, Tadka Dal"
                 class="text-input"
               />
             </div>
@@ -210,21 +217,21 @@
         </div>
 
         <ol class="pipeline-strip" aria-label="How Andaaz Se works">
-          <li class="pipeline-item">
+          <li class="pipeline-item" style="--p:0">
             <span class="pipeline-num">01</span>
             <div>
               <h2>Transcribe in Hindi</h2>
               <p>Amazon Transcribe (<span class="mono">hi-IN</span>) extracts every word with exact timestamps.</p>
             </div>
           </li>
-          <li class="pipeline-item">
+          <li class="pipeline-item" style="--p:1">
             <span class="pipeline-num">02</span>
             <div>
-              <h2>See &amp; hear the cues</h2>
-              <p>Strands Agents on Bedrock pair transcript chunks with video keyframes to decode “thoda sa”.</p>
+              <h2>Burst at cue moments</h2>
+              <p>Captures 3-frame bursts around “thoda sa” cues so Strands + Bedrock Vision see the gesture.</p>
             </div>
           </li>
-          <li class="pipeline-item">
+          <li class="pipeline-item" style="--p:2">
             <span class="pipeline-num">03</span>
             <div>
               <h2>Cook along by ear</h2>
@@ -274,7 +281,7 @@
               <span class="step-indicator" aria-hidden="true"></span>
               <div class="step-copy">
                 <p class="step-title">Extract steps, cues &amp; gestures</p>
-                <p class="step-desc">Strands Agent on Amazon Bedrock reads overlapping chunks + keyframes.</p>
+                <p class="step-desc" id="stage-agent-desc">Strands Agent on Amazon Bedrock reads overlapping chunks + cue bursts.</p>
               </div>
             </li>
             <li class="step-row" data-stage="save">
@@ -325,7 +332,7 @@
           </div>
 
           <div class="recipe-toolbar no-print" aria-label="Recipe actions">
-            <div class="script-toggle" role="group" aria-label="Quote script display">
+            <div class="script-toggle has-sliding-pill" role="group" aria-label="Quote script display">
               <button type="button" class="script-btn is-active" data-script="both" aria-pressed="true">Both</button>
               <button type="button" class="script-btn" data-script="roman" aria-pressed="false">Roman</button>
               <button type="button" class="script-btn" data-script="devanagari" aria-pressed="false" lang="hi">हिन्दी</button>
@@ -363,7 +370,10 @@
           <div class="audio-timeline">
             <div class="audio-times">
               <span class="mono" id="audio-current">0:00</span>
-              <span class="audio-status-label" id="audio-status-label">Click any timestamp below to jump straight to that moment</span>
+              <span class="audio-status-wrap">
+                <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span class="audio-status-label" id="audio-status-label">Click any timestamp below to jump straight to that moment</span>
+              </span>
               <span class="mono" id="audio-duration">0:00</span>
             </div>
             <label for="audio-scrubber" class="sr-only">Seek audio position</label>
@@ -377,6 +387,7 @@
               step="0.1"
             />
           </div>
+          <div class="scroll-progress-rail" id="recipe-scroll-progress" aria-hidden="true"></div>
         </div>
 
         <div class="recipe-grid">
@@ -388,7 +399,7 @@
                 <span class="count-pill mono" id="ingredients-count">0</span>
               </div>
 
-              <div class="filter-tabs no-print" role="group" aria-label="Filter ingredients">
+              <div class="filter-tabs has-sliding-pill no-print" role="group" aria-label="Filter ingredients">
                 <button type="button" class="filter-tab is-active" data-filter="all" aria-pressed="true">
                   All
                 </button>
@@ -442,9 +453,9 @@
       </div>
     </footer>
 
-    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <script src="config.js" onerror="window.ANDAAZ_CONFIG = window.ANDAAZ_CONFIG || { apiBaseUrl: '', featuredRecipeId: '' };"></script>
-    <script src="app.js"></script>
+    <script src="config.js?v=2.5" onerror="window.ANDAAZ_CONFIG = window.ANDAAZ_CONFIG || { apiBaseUrl: '', featuredRecipeId: '' };"></script>
+    <script src="app.js?v=2.5"></script>
   </body>
 </html>

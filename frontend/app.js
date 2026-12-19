@@ -41,6 +41,7 @@
     toastTimer: null,
     checks: { ingredients: {}, steps: {} },
     lastAllDone: false,
+    burstHeadingShown: false,
     recorder: null,
     recordStream: null,
     recordChunks: [],
@@ -97,11 +98,24 @@
     if (!container) return;
     const items = Array.from(container.querySelectorAll(selector));
     if (!items.length) return;
+    if (prefersReducedMotion()) {
+      items.forEach((node) => node.classList.add("is-in"));
+      return;
+    }
     items.forEach((node, i) => {
       node.style.setProperty("--i", String(i));
-      if (!prefersReducedMotion()) node.classList.add("is-reveal");
+      node.classList.add("is-reveal");
     });
-    if (prefersReducedMotion()) return;
+
+    const revealVisible = () => {
+      const limitY = window.innerHeight + 120;
+      items.forEach((node) => {
+        if (node.classList.contains("is-in")) return;
+        const rect = node.getBoundingClientRect();
+        if (rect.top < limitY) node.classList.add("is-in");
+      });
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -111,24 +125,73 @@
           }
         });
       },
-      { threshold: 0.15 }
+      { threshold: 0.01, rootMargin: "160px 0px" }
     );
     items.forEach((node) => io.observe(node));
+
+    requestAnimationFrame(revealVisible);
+    // Guarantee skipped cards during fast jump-scrolls never stay invisible.
+    window.addEventListener("scroll", revealVisible, { passive: true });
+    setTimeout(() => {
+      items.forEach((node) => node.classList.add("is-in"));
+      window.removeEventListener("scroll", revealVisible);
+      io.disconnect();
+    }, 950);
+  }
+
+  function syncIngredientsSticky() {
+    const col = document.querySelector(".ingredients-col");
+    const card = document.querySelector(".ingredients-card");
+    if (!col || !card) return;
+    const isDesktop = window.innerWidth > 860;
+    const fitsViewport = card.offsetHeight <= window.innerHeight - 108;
+    col.classList.toggle("is-sticky-fit", isDesktop && fitsViewport);
+  }
+
+  function updateSlidingPill(group) {
+    if (!group) return;
+    const pill = group.querySelector(".sliding-pill");
+    const active = group.querySelector("button.is-active");
+    if (!pill || !active || active.offsetWidth === 0) return;
+    pill.style.width = `${active.offsetWidth}px`;
+    pill.style.transform = `translateX(${active.offsetLeft}px)`;
+    group.classList.add("pill-ready");
+  }
+
+  function mountSlidingPills() {
+    document.querySelectorAll(".has-sliding-pill").forEach((group) => {
+      if (!group.querySelector(".sliding-pill")) {
+        const pill = document.createElement("span");
+        pill.className = "sliding-pill";
+        pill.setAttribute("aria-hidden", "true");
+        group.prepend(pill);
+      }
+      updateSlidingPill(group);
+    });
+  }
+
+  function updateScrollProgress() {
+    const rail = $("recipe-scroll-progress");
+    if (!rail || views.recipe.classList.contains("hidden")) return;
+    const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.min(1, Math.max(0, window.scrollY / scrollable));
+    rail.style.setProperty("--scroll-p", pct.toFixed(4));
   }
 
   function burstConfetti(originEl) {
     if (!originEl || prefersReducedMotion()) return;
     const rect = originEl.getBoundingClientRect();
-    const colors = ["#b24319", "#234c31", "#6d4700", "#e8cfa0"];
-    for (let i = 0; i < 24; i += 1) {
+    const colors = ["#b24319", "#d4891a", "#234c31", "#6d4700", "#e8cfa0"];
+    for (let i = 0; i < 30; i += 1) {
       const bit = document.createElement("span");
       bit.className = "confetti-bit";
       bit.style.left = `${rect.left + rect.width / 2}px`;
       bit.style.top = `${rect.top + rect.height / 2}px`;
       bit.style.background = colors[i % colors.length];
-      bit.style.setProperty("--dx", `${(Math.random() - 0.5) * 260}px`);
-      bit.style.setProperty("--dy", `${-60 - Math.random() * 160}px`);
-      bit.style.setProperty("--rot", `${(Math.random() - 0.5) * 540}deg`);
+      bit.style.setProperty("--sz", `${6 + Math.round(Math.random() * 5)}px`);
+      bit.style.setProperty("--dx", `${(Math.random() - 0.5) * 300}px`);
+      bit.style.setProperty("--dy", `${-70 - Math.random() * 170}px`);
+      bit.style.setProperty("--rot", `${(Math.random() - 0.5) * 620}deg`);
       document.body.appendChild(bit);
       bit.addEventListener("animationend", () => bit.remove(), { once: true });
     }
@@ -159,6 +222,7 @@
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
+    updateSlidingPill(document.querySelector(".script-toggle"));
     try {
       localStorage.setItem(SCRIPT_MODE_KEY, mode);
     } catch {
@@ -189,9 +253,13 @@
   function showToast(msg) {
     const toast = $("toast");
     toast.textContent = msg;
-    toast.classList.remove("hidden");
+    toast.setAttribute("aria-hidden", "false");
+    toast.classList.add("is-visible");
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    state.toastTimer = setTimeout(() => {
+      toast.classList.remove("is-visible");
+      toast.setAttribute("aria-hidden", "true");
+    }, 2600);
   }
 
   async function copyTextSafe(text) {
@@ -242,6 +310,11 @@
     }[name];
     if (focusHeading) focusHeading.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
+    requestAnimationFrame(() => {
+      mountSlidingPills();
+      syncIngredientsSticky();
+      updateScrollProgress();
+    });
   }
 
   function apiUrl(path) {
@@ -504,6 +577,7 @@
     $("tab-upload").setAttribute("aria-selected", String(isUpload));
     $("tab-record").classList.toggle("is-active", !isUpload);
     $("tab-record").setAttribute("aria-selected", String(!isUpload));
+    updateSlidingPill(document.querySelector(".mode-tabs"));
     if (isUpload) stopLiveRecording(true);
   }
 
@@ -814,6 +888,8 @@
     }
 
     state.cancelled = false;
+    state.burstJobId = null;
+    state.burstHeadingShown = false;
     stopTimers();
     $("processing-error-box").classList.add("hidden");
     scrambleText($("processing-heading"), "Writing down the recipe…");
@@ -905,10 +981,18 @@
 
       if (status.status === "awaiting_frames") {
         setStage("agent", "active");
-        scrambleText($("processing-heading"), "Watching her hands to decode “thoda sa”…");
+        if (!state.burstHeadingShown) {
+          state.burstHeadingShown = true;
+          scrambleText($("processing-heading"), "Watching hands at cue moments…");
+          $("stage-agent-desc").textContent = "Capturing 3-frame gesture bursts around spoken cues.";
+        }
         if (state.burstJobId !== jobId) {
           state.burstJobId = jobId;
-          await enrichWithBurstFrames(jobId, status.cues || []);
+          try {
+            await enrichWithBurstFrames(jobId, status.cues || []);
+          } catch {
+            state.burstJobId = null;
+          }
           if (state.cancelled) return;
         }
         state.pollTimer = setTimeout(() => pollStatus(jobId, status.recipeId || recipeId), POLL_INTERVAL_MS);
@@ -916,6 +1000,11 @@
       }
 
       if (status.status === "processing") {
+        if (state.burstHeadingShown) {
+          state.burstHeadingShown = false;
+          $("processing-heading").textContent = "Writing down the recipe…";
+          $("stage-agent-desc").textContent = "Strands Agent on Amazon Bedrock reads overlapping chunks + cue bursts.";
+        }
         setStage("agent", "active");
         state.pollTimer = setTimeout(() => pollStatus(jobId, status.recipeId || recipeId), POLL_INTERVAL_MS);
         return;
@@ -1037,6 +1126,7 @@
       li.appendChild(label);
       listEl.appendChild(li);
     });
+    requestAnimationFrame(syncIngredientsSticky);
   }
 
   function updateStepsProgress() {
@@ -1082,11 +1172,59 @@
     });
   }
 
+  function groupBurstsByStep(steps, frames) {
+    const groups = new Map(); // burstGroup -> FrameRef[]
+    (frames || []).forEach((f) => {
+      if (!f || !f.burst_group || !f.url) return;
+      if (!groups.has(f.burst_group)) groups.set(f.burst_group, []);
+      groups.get(f.burst_group).push(f);
+    });
+    const assigned = new Map(); // stepIdx -> [{ group, phrase, frames }]
+    groups.forEach((list, groupId) => {
+      list.sort((a, b) => (a.timestamp_sec || 0) - (b.timestamp_sec || 0));
+      const midTs = list[Math.floor(list.length / 2)].timestamp_sec || 0;
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      steps.forEach((step, idx) => {
+        if (midTs >= step.start_sec - 2.0 && midTs <= step.end_sec + 2.0) {
+          const stepMid = (step.start_sec + step.end_sec) / 2;
+          const dist = Math.abs(midTs - stepMid);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = idx;
+          }
+        }
+      });
+      if (bestIdx !== -1 && !assigned.has(bestIdx)) {
+        assigned.set(bestIdx, {
+          group: groupId,
+          phrase: list[0].cue_phrase || "",
+          frames: list.slice(0, 3),
+        });
+      }
+    });
+    return assigned;
+  }
+
+  function attachTilt(btn) {
+    if (!btn || prefersReducedMotion() || (window.matchMedia && !window.matchMedia("(hover: hover)").matches)) return;
+    btn.addEventListener("pointermove", (evt) => {
+      const r = btn.getBoundingClientRect();
+      const x = (evt.clientX - r.left) / r.width - 0.5;
+      const y = (evt.clientY - r.top) / r.height - 0.5;
+      btn.style.transform = `perspective(700px) rotateY(${(x * 7).toFixed(2)}deg) rotateX(${(-y * 7).toFixed(2)}deg) translateY(-2px)`;
+    });
+    btn.addEventListener("pointerleave", () => {
+      btn.style.transform = "";
+    });
+  }
+
   function renderSteps() {
     const recipe = state.currentRecipe;
     const listEl = $("steps-list");
     listEl.innerHTML = "";
     const steps = recipe.steps || [];
+    const burstsByStep = groupBurstsByStep(steps, recipe.frames || []);
 
     steps.forEach((step, idx) => {
       const done = Boolean(state.checks.steps[idx]);
@@ -1125,7 +1263,48 @@
 
       li.appendChild(el("p", "step-action", step.action_english));
 
-      if (step.frame_url) {
+      const burst = burstsByStep.get(idx);
+      if (burst && burst.frames.length >= 2) {
+        const block = el("div", "step-burst-block");
+        const hdr = el("div", "burst-header");
+        hdr.appendChild(el("span", "burst-badge", "Gesture burst · Bedrock Vision"));
+        if (burst.phrase) {
+          const phr = el("span", "burst-phrase", `“${burst.phrase}”`);
+          phr.setAttribute("lang", "hi");
+          hdr.appendChild(phr);
+        }
+        block.appendChild(hdr);
+
+        const strip = el("div", "burst-strip");
+        const roleLabels = burst.frames.length === 3 ? ["t−1s", "cue", "t+1.5s"] : burst.frames.map((_, i) => `#${i + 1}`);
+        burst.frames.forEach((bf, bIdx) => {
+          const fBtn = el("button", "burst-frame-btn");
+          fBtn.type = "button";
+          fBtn.setAttribute("aria-label", `Enlarge burst frame at ${fmtTime(bf.timestamp_sec)}`);
+          const img = document.createElement("img");
+          img.src = bf.url;
+          img.loading = "lazy";
+          img.alt = `Gesture burst frame ${bIdx + 1} at ${fmtTime(bf.timestamp_sec)}`;
+          fBtn.appendChild(img);
+          const metaRow = el("div", "burst-frame-meta");
+          metaRow.appendChild(el("span", "burst-role-tag", roleLabels[bIdx] || ""));
+          metaRow.appendChild(el("span", "burst-ts-tag", fmtTime(bf.timestamp_sec)));
+          fBtn.appendChild(metaRow);
+          fBtn.addEventListener("click", () =>
+            openLightbox(bf.url, `Step ${step.order || idx + 1} burst (${roleLabels[bIdx]} · ${fmtTime(bf.timestamp_sec)}) — ${step.visual_note || burst.phrase || step.title}`)
+          );
+          strip.appendChild(fBtn);
+        });
+        block.appendChild(strip);
+
+        if (step.visual_note) {
+          const vn = el("p", "burst-vision-note");
+          vn.appendChild(el("strong", "", "Motion / visual read: "));
+          vn.appendChild(document.createTextNode(step.visual_note));
+          block.appendChild(vn);
+        }
+        li.appendChild(block);
+      } else if (step.frame_url) {
         const frameRow = el("div", "step-frame-row");
         const frameBtn = el("button", "step-frame-btn");
         frameBtn.type = "button";
@@ -1139,6 +1318,7 @@
         frameBtn.addEventListener("click", () =>
           openLightbox(step.frame_url, `Step ${step.order || idx + 1} (${fmtTime(frameTs)}) — ${step.visual_note || step.title}`)
         );
+        attachTilt(frameBtn);
         frameRow.appendChild(frameBtn);
 
         const copy = el("div", "step-visual-copy");
@@ -1232,12 +1412,16 @@
     panel.classList.remove("hidden");
     panel.open = false;
 
+    const totalFrames = trace.frame_count != null ? trace.frame_count : 0;
+    const burstCount = (recipe.frames || []).filter((f) => Boolean(f.burst_group)).length;
+    const framesLabel = burstCount > 0 ? `${totalFrames} (${burstCount} gesture burst)` : String(totalFrames);
+
     const rows = [
       ["Transcribe job", trace.transcribe_job_name || "—"],
       ["Region", trace.region || "us-east-1"],
       ["Bedrock model (Strands)", trace.model_id || recipe.model_id || "—"],
       ["Chunks analyzed", String(trace.chunk_count != null ? trace.chunk_count : "—")],
-      ["Video keyframes inspected", String(trace.frame_count != null ? trace.frame_count : 0)],
+      ["Video keyframes inspected", framesLabel],
       ["Worker duration", trace.processing_sec ? `${trace.processing_sec} s` : "—"],
       ["DynamoDB recipe ID", trace.recipe_id || recipe.id || "—"],
       ["S3 prefixes", `${trace.audio_prefix || "uploads/"} · ${trace.transcript_prefix || "transcripts/"} · ${trace.frames_prefix || "frames/"}`],
@@ -1305,10 +1489,11 @@
     meta.innerHTML = "";
     const approxCount = (recipe.ingredients || []).filter((i) => i.approximate).length;
     const frameCount = (recipe.frames || []).length;
+    const burstCount = (recipe.frames || []).filter((f) => Boolean(f.burst_group)).length;
     const pills = [
       { text: `${fmtTime(recipe.duration_sec)} audio` },
       { text: `${(recipe.steps || []).length} steps` },
-      ...(frameCount > 0 ? [{ text: `${frameCount} keyframes` }] : []),
+      ...(frameCount > 0 ? [{ text: burstCount > 0 ? `${frameCount} frames · ${burstCount} burst` : `${frameCount} keyframes` }] : []),
       ...(recipe.estimated_time ? [{ text: recipe.estimated_time }] : []),
       ...(recipe.servings_note ? [{ text: recipe.servings_note }] : []),
       ...(approxCount > 0 ? [{ text: `${approxCount} andaaz se`, cls: "meta-pill-approx" }] : []),
@@ -1494,6 +1679,7 @@
           btn.classList.toggle("is-active", active);
           btn.setAttribute("aria-pressed", String(active));
         });
+        updateSlidingPill(document.querySelector(".filter-tabs"));
         renderIngredients();
       });
     });
@@ -1517,11 +1703,13 @@
     audio.addEventListener("play", () => {
       $("play-icon").classList.add("hidden");
       $("pause-icon").classList.remove("hidden");
+      $("audio-bar").classList.add("is-audio-playing");
       playBtn.setAttribute("aria-label", "Pause recording");
     });
     audio.addEventListener("pause", () => {
       $("play-icon").classList.remove("hidden");
       $("pause-icon").classList.add("hidden");
+      $("audio-bar").classList.remove("is-audio-playing");
       playBtn.setAttribute("aria-label", "Play recording");
     });
     audio.addEventListener("loadedmetadata", () => {
@@ -1565,32 +1753,58 @@
       }
     });
 
-    // Primary button spotlight
+    // Primary button magnetic pull + spotlight
     document.querySelectorAll(".btn-primary").forEach((btn) => {
       btn.addEventListener("pointermove", (evt) => {
         const rect = btn.getBoundingClientRect();
-        btn.style.setProperty("--mx", `${evt.clientX - rect.left}px`);
-        btn.style.setProperty("--my", `${evt.clientY - rect.top}px`);
+        const relX = evt.clientX - rect.left;
+        const relY = evt.clientY - rect.top;
+        btn.style.setProperty("--mx", `${relX}px`);
+        btn.style.setProperty("--my", `${relY}px`);
+        if (!prefersReducedMotion() && window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+          const dx = ((relX / rect.width) - 0.5) * 6;
+          const dy = ((relY / rect.height) - 0.5) * 4;
+          btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        }
+      });
+      btn.addEventListener("pointerleave", () => {
+        btn.style.transform = "";
       });
     });
+
+    // Global scroll progress & sliding pill resize sync
+    window.addEventListener("scroll", () => requestAnimationFrame(updateScrollProgress), { passive: true });
+    window.addEventListener("resize", () => {
+      document.querySelectorAll(".has-sliding-pill").forEach(updateSlidingPill);
+      syncIngredientsSticky();
+      updateScrollProgress();
+    }, { passive: true });
+    requestAnimationFrame(mountSlidingPills);
+
+    // Direct ?recipe=<id> deep-link takes priority over any stale active job
+    const params = new URLSearchParams(window.location.search);
+    const initialRecipeId = params.get("recipe");
+    if (initialRecipeId && state.apiBaseUrl) {
+      openRecipeById(initialRecipeId);
+      return;
+    }
 
     // Resume an in-flight job after a reload
     try {
       const active = JSON.parse(localStorage.getItem(ACTIVE_JOB_KEY) || "null");
       if (active && active.jobId && state.apiBaseUrl) {
+        $("processing-file-name").textContent = "Resuming active job…";
+        state.startedAtMs = Date.now();
+        $("elapsed-time").textContent = "0:00";
+        state.elapsedTimer = setInterval(() => {
+          $("elapsed-time").textContent = fmtTime((Date.now() - state.startedAtMs) / 1000);
+        }, 1000);
         setView("processing");
         pollStatus(active.jobId, active.recipeId);
         return;
       }
     } catch {
       // Ignore storage failures.
-    }
-
-    // Direct ?recipe=<id> deep-link
-    const params = new URLSearchParams(window.location.search);
-    const initialRecipeId = params.get("recipe");
-    if (initialRecipeId && state.apiBaseUrl) {
-      openRecipeById(initialRecipeId);
     }
   }
 
