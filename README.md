@@ -15,8 +15,10 @@ Browser (vanilla HTML/CSS/JS · live mic/camera recorder · client-side JPEG key
   ├── POST /upload-url        ──► ApiFunction ──► presigned S3 PUT URLs (media + up to 16 JPEGs)
   ├── PUT audio/video + JPEGs ──► DataBucket (private S3: uploads/, frames/)
   ├── POST /process           ──► ApiFunction ──► Amazon Transcribe (hi-IN, word timestamps)
-  ├── GET /status/{job}       ──► ApiFunction ──► checks Transcribe; atomically claims & async-invokes
-  │                                                WorkerFunction (avoids ~30 s API GW timeout)
+  ├── GET /status/{job}       ──► ApiFunction ──► checks Transcribe; when video frames exist it
+  │                                                returns `awaiting_frames` with cue moments instead
+  ├── POST /enrich            ──► ApiFunction ──► merges cue-anchored gesture bursts, atomically claims
+  │                                                & async-invokes WorkerFunction (avoids ~30 s API GW timeout)
   ├── WorkerFunction          ──► ~30 s overlapping chunks + matching S3 keyframes
   │                                ──► Strands Agent on Bedrock Vision (Nova Pro default / Claude override)
   │                                ──► deterministic dedupe + nearest-frame pairing + editorial polish
@@ -27,6 +29,7 @@ Browser (vanilla HTML/CSS/JS · live mic/camera recorder · client-side JPEG key
 Everything is wired in [template.yaml](template.yaml) with **AWS SAM** — zero Cognito, zero Step Functions, pay-per-request DynamoDB, async worker `MaximumRetryAttempts: 0`, private S3 buckets (CloudFront OAC for frontend, presigned URLs for media/frames), and 30-day S3 lifecycle expiry.
 
 ## Key Features
+- **Cue-anchored gesture bursts:** after transcription, the browser re-seeks the still-selected clip around each cue moment ("thoda sa", "jab chamak aaye") and uploads a 3-frame burst tagged to that phrase. The agent compares the burst to describe motion and spoon/hand amounts the microphone can't capture, instead of matching whatever frame happened to land nearby.
 - **Bilingual Hinglish quotes:** Every ingredient, `Cook's voice` quote, and sensory cue keeps verbatim Devanagari **plus** readable Romanized Hinglish with a `Both | Roman | हिन्दी` toggle.
 - **Video keyframe gesture alignment:** Uploading or recording video automatically samples up to 16 lightweight JPEG frames (every ~10 s, max 640 px wide) in the browser — no `ffmpeg` Lambda layer needed. Strands sends matching frames straight into Bedrock Vision to inspect pan color, gloss, oil separation, and `"thoda sa"` spoon/hand gestures.
 - **Live browser recording:** Record audio or video directly in the app over CloudFront HTTPS (`MediaRecorder`).

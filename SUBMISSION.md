@@ -14,7 +14,7 @@ Every winter, family kitchens fill with dishes like *gajar ka halwa* that don't 
 - **English steps + original Hindi & Romanized Hinglish quotes**, with a `Both | Roman | हिन्दी` toggle so both Hindi readers and non-Devanagari readers can follow effortlessly.
 - **Vague-quantity detection (`"Andaaz se"`)** flagging phrases like *thoda sa*, *andaaz se*, *mutthi bhar*, and *chutki bhar* with practical starting estimates for beginners.
 - **Sensory cue extraction** categorized as `Visual`, `Aroma`, `Texture`, `Sound`, `Timing`, and `Technique`, each linked to its exact audio timestamp.
-- **Video keyframe + gesture alignment**: for video uploads or live browser video recordings, the client samples up to 16 lightweight JPEG keyframes (~1 every 10 s, max 640 px wide) straight into S3 and passes matching frames into Bedrock Vision alongside each transcript chunk. Each step displays its matched frame thumbnail and a visual note confirming pan gloss, color, or spoonful size.
+- **Video keyframe + gesture alignment**: for video uploads or live browser video recordings, the client samples up to 16 lightweight JPEG keyframes (~1 every 10 s, max 640 px wide) straight into S3. Then, after transcription, it re-seeks the clip around each spoken cue moment and uploads a 3-frame burst per cue, tagged with the phrase, so Bedrock Vision compares the burst against "thoda sa" instead of a blind nearest frame. Each step displays its matched frame thumbnail and a visual note confirming pan gloss, color, or spoonful size.
 - **Cook-along UI**: sticky audio player with timestamp jump and active-step tracking, checkable ingredients (`All` / `Andaaz se only` filter), Print/PDF, Markdown copy, shareable `?recipe=<id>` links, and an expandable **AWS Pipeline Trace** card showing real job metadata.
 
 ### Where AWS Fits (Full Serverless, `us-east-1`, AWS SAM)
@@ -27,7 +27,8 @@ Every winter, family kitchens fill with dishes like *gajar ka halwa* that don't 
 - **AWS SAM (`template.yaml`):** Infrastructure-as-code wiring all resources, CORS, CloudFront OAC, and scoped IAM roles.
 
 ### AI Coding Tools & Third-Party Credits
-- **AI coding tools used:** Google Antigravity (Gemini) for design review, scaffolding, implementation, unit tests, and visual QA.
+- **AI coding tools used:** Google Antigravity (Gemini) for design review, scaffolding, implementation, unit tests, and visual QA; OpenCode (SubQ Savant 1.4 Free) for live deployment verification, end-to-end browser testing, and submission packaging.
+- **Third-party clip credit:** @sanjeevkapoorkhazana (YouTube) for the cooking clip behind the Paneer Jalfrezi test recipe, if that clip appears in the demo video.
 - **AWS SDKs / Frameworks:** `strands-agents` (Apache-2.0), `boto3` (Apache-2.0), `pydantic` (MIT), AWS SAM.
 - **Fonts:** `Fraunces`, `Plus Jakarta Sans`, `Noto Sans Devanagari`, `JetBrains Mono` (Google Fonts, SIL Open Font License).
 
