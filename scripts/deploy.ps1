@@ -60,18 +60,29 @@ try {
 
         Copy-Item -Recurse (Join-Path $repoRoot "backend\src") (Join-Path $backendOut "src")
 
-        $pyExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
-        if (-not (Test-Path $pyExe)) { $pyExe = "python" }
-        & $pyExe -m pip install `
-            --requirement (Join-Path $repoRoot "backend\requirements.txt") `
-            --target $backendOut `
-            --platform manylinux2014_x86_64 `
-            --implementation cp `
-            --python-version 3.11 `
-            --only-binary=:all: `
-            --upgrade
+        if (Get-Command "uv" -ErrorAction SilentlyContinue) {
+            Write-Host "Using uv for accurate Linux x86_64 marker resolution..." -ForegroundColor Cyan
+            uv pip install `
+                --requirement (Join-Path $repoRoot "backend\requirements.txt") `
+                --target $backendOut `
+                --python-platform x86_64-unknown-linux-gnu `
+                --python-version 3.11 `
+                --only-binary :all:
+        }
+        else {
+            $pyExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
+            if (-not (Test-Path $pyExe)) { $pyExe = "python" }
+            & $pyExe -m pip install `
+                --requirement (Join-Path $repoRoot "backend\requirements.txt") `
+                --target $backendOut `
+                --platform manylinux2014_x86_64 `
+                --implementation cp `
+                --python-version 3.11 `
+                --only-binary=:all: `
+                --upgrade
+        }
         if ($LASTEXITCODE -ne 0) {
-            throw "Failed to install Linux wheels without Docker. Start Docker Desktop or deploy from WSL/Linux."
+            throw "Failed to install Linux wheels without Docker. Install uv or start Docker Desktop."
         }
 
         Copy-Item (Join-Path $repoRoot "template.yaml") (Join-Path $buildDir "template.yaml")

@@ -33,7 +33,7 @@ Every winter, family kitchens fill with dishes like *gajar ka halwa* that don't 
 
 ### Links
 - **Public GitHub Repo:** https://github.com/Gourav-Shetty/andaaz-se (commit history strictly within Dec 17–20, 2026)
-- **Live HTTPS App (CloudFront):** `<Live CloudFront URL>`
+- **Live HTTPS App (CloudFront):** https://d1kcynb75jf19o.cloudfront.net
 - **Demo Video (YouTube, `< 3:00`):** `<YouTube URL>`
 
 ---
