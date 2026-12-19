@@ -119,11 +119,7 @@ def _invoke_strands_structured(
         region_name=region,
         temperature=0.2,
         max_tokens=max_tokens,
-    )
-    agent = Agent(
-        model=model,
-        system_prompt=system_prompt,
-        callback_handler=None,
+        streaming=False,
     )
 
     prompt_input: Any = (
@@ -132,36 +128,61 @@ def _invoke_strands_structured(
         else prompt
     )
 
-    def _call(inp: Any) -> T:
+    def _call_json_fallback(inp: Any) -> T:
+        """Plain non-tool JSON extraction fallback (avoids Nova ToolUse stream bugs)."""
+        fallback_agent = Agent(
+            model=model,
+            system_prompt=system_prompt,
+            callback_handler=None,
+        )
+        schema_note = (
+            f"\n\nReturn ONLY a valid JSON object matching this JSON schema (no markdown commentary):\n"
+            f"{json.dumps(output_model.model_json_schema(), ensure_ascii=False)}"
+        )
+        if isinstance(inp, list):
+            fallback_inp: Any = [*inp, {"text": schema_note}]
+        else:
+            fallback_inp = f"{inp}{schema_note}"
+        raw_text = str(fallback_agent(fallback_inp))
+        payload = json.loads(_extract_json_block(raw_text))
+        return output_model.model_validate(payload)
+
+    def _call_structured(inp: Any) -> T:
+        agent = Agent(
+            model=model,
+            system_prompt=system_prompt,
+            callback_handler=None,
+        )
         try:
             result = agent(inp, structured_output_model=output_model)
             if result.structured_output is not None:
                 return result.structured_output
             raw_text = str(result)
+            payload = json.loads(_extract_json_block(raw_text))
+            return output_model.model_validate(payload)
         except StructuredOutputException:
             logger.warning(
-                "Structured output tool failed for %s; falling back to JSON text parse",
+                "Structured output tool failed for %s; falling back to plain JSON mode",
                 output_model.__name__,
             )
-            schema_note = (
-                f"\n\nReturn ONLY a valid JSON object matching this JSON schema:\n"
-                f"{json.dumps(output_model.model_json_schema(), ensure_ascii=False)}"
-            )
-            if isinstance(inp, list):
-                fallback_inp: Any = [*inp, {"text": schema_note}]
-            else:
-                fallback_inp = f"{inp}{schema_note}"
-            raw_text = str(agent(fallback_inp))
-
-        payload = json.loads(_extract_json_block(raw_text))
-        return output_model.model_validate(payload)
+            return _call_json_fallback(inp)
+        except Exception as exc:
+            err_lower = str(exc).lower()
+            if "tooluse" in err_lower or "stream" in err_lower or "validationexception" in err_lower:
+                logger.warning(
+                    "Bedrock tool-use/stream error for %s (%s); falling back to plain JSON mode",
+                    output_model.__name__,
+                    exc,
+                )
+                return _call_json_fallback(inp)
+            raise
 
     try:
-        return _call(prompt_input)
+        return _call_structured(prompt_input)
     except Exception as exc:
         if loaded_frames:
             logger.warning("Multimodal Bedrock call failed (%s); retrying chunk text-only", exc)
-            return _call(prompt)
+            return _call_json_fallback(prompt)
         raise
 
 
