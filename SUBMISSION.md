@@ -1,6 +1,6 @@
 # Andaaz Se — Winter Hacks 2026 Submission Draft
 
-> Fill in the bracketed URLs (`<GitHub Repo>`, `<Live CloudFront URL>`, `<YouTube URL>`) once deployed and uploaded, and verify the YouTube link opens in a signed-out browser before submitting.
+> All links are live. Double-check the YouTube link in an incognito/signed-out browser and verify student status on AWS Builder Center before submitting.
 
 ---
 
@@ -27,7 +27,7 @@ Every winter, family kitchens fill with dishes like *gajar ka halwa* that don't 
 - **AWS SAM (`template.yaml`):** Infrastructure-as-code wiring all resources, CORS, CloudFront OAC, and scoped IAM roles.
 
 ### AI Coding Tools & Third-Party Credits
-- **AI coding tools used:** Google Antigravity (Gemini) for design review, scaffolding, implementation, unit tests, and visual QA; OpenCode (SubQ Savant 1.4 Free) for live deployment verification, end-to-end browser testing, and submission packaging.
+- **AI coding & media tools used:** Google Antigravity (Gemini) for design review, scaffolding, implementation, unit tests, visual QA, and video asset creation; OpenCode (SubQ Savant 1.4 Free) for live deployment verification, end-to-end browser testing, and submission packaging; ElevenLabs for the demo video voiceover; `invideo` for multitrack demo video editing and export.
 - **Third-party clip credit:** @sanjeevkapoorkhazana (YouTube) for the cooking clip behind the Paneer Jalfrezi test recipe, if that clip appears in the demo video.
 - **AWS SDKs / Frameworks:** `strands-agents` (Apache-2.0), `boto3` (Apache-2.0), `pydantic` (MIT), AWS SAM.
 - **Fonts:** `Fraunces`, `Plus Jakarta Sans`, `Noto Sans Devanagari`, `JetBrains Mono` (Google Fonts, SIL Open Font License).
@@ -35,7 +35,7 @@ Every winter, family kitchens fill with dishes like *gajar ka halwa* that don't 
 ### Links
 - **Public GitHub Repo:** https://github.com/Gourav-Shetty/andaaz-se (commit history strictly within Dec 17–20, 2026)
 - **Live HTTPS App (CloudFront):** https://d1kcynb75jf19o.cloudfront.net
-- **Demo Video (YouTube, `< 3:00`):** `<YouTube URL>`
+- **Demo Video (YouTube, `2:16`):** https://youtu.be/jTboW6tdh9I
 
 ---
 
@@ -54,11 +54,11 @@ Remember: **No live demo or call — judges only score what the video shows, and
 ---
 
 ## Pre-Submission Checklist
-- [ ] All changes committed & pushed to a **public** GitHub repo (commits strictly inside Dec 17–20, 2026 IST).
-- [ ] AWS stack deployed to `us-east-1` via `.\scripts\deploy.ps1`.
-- [ ] Real Hinglish video/audio run end-to-end (and optionally pinned via `-FeaturedRecipeId <recipeId>`).
-- [ ] YouTube demo uploaded (`< 3:00`, public or unlisted) and **tested in a signed-out/incognito window**.
-- [ ] AWS visibly shown in the video (Console + AWS Pipeline Trace card).
+- [x] All changes committed & pushed to a **public** GitHub repo (commits strictly inside Dec 17–20, 2026 IST).
+- [x] AWS stack deployed to `us-east-1` via `.\scripts\deploy.ps1`.
+- [x] Real Hinglish video/audio run end-to-end (and optionally pinned via `-FeaturedRecipeId <recipeId>`).
+- [x] YouTube demo uploaded (`2:16`, `< 3:00`) — verify it opens in a **signed-out/incognito window**.
+- [x] AWS visibly shown in the video (live AWS run timelapse, architecture diagram, verified DynamoDB `pipeline_trace`).
 - [ ] Student verification (SheerID) complete on AWS Builder Center with profile photo & bio + joined WeMakeDevs space.
-- [ ] AI coding tools disclosed in the submission form writeup.
+- [x] AI coding tools disclosed in the submission form writeup.
 - [ ] Submitted before **Sun Dec 20, 2026, midnight IST**.

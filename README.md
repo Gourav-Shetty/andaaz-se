@@ -7,6 +7,7 @@ Turn a 2–3 minute Hinglish cooking audio or video clip into a followable recip
 [![Live App](https://img.shields.io/badge/Live%20App-CloudFront%20HTTPS-B24319?style=for-the-badge)](https://d1kcynb75jf19o.cloudfront.net)
 [![Built on AWS](https://img.shields.io/badge/AWS-Serverless%20%2B%20Bedrock%20Vision-232F3E?style=for-the-badge&logo=amazonwebservices&logoColor=white)](template.yaml)
 [![Strands Agents](https://img.shields.io/badge/Strands%20Agents-1.70.0-234C31?style=for-the-badge)](backend/src/agent.py)
+[![Demo Video](https://img.shields.io/badge/Demo%20Video-YouTube%202%3A16-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/jTboW6tdh9I)
 [![Tests](https://img.shields.io/badge/pytest-41%20passing-234C31?style=for-the-badge)](tests/)
 
 Built for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour · AWS Builder Center).
@@ -18,6 +19,7 @@ Built for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour · AWS Builder Ce
 | Resource | Link |
 | --- | --- |
 | **Live Web App (HTTPS)** | **https://d1kcynb75jf19o.cloudfront.net** |
+| **Demo Video (YouTube, `2:16`)** | **https://youtu.be/jTboW6tdh9I** |
 | **Featured Video Recipe (v2 · 22 frames, 15 gesture burst)** | [Paneer aur Shimla Mirch ki Subzi](https://d1kcynb75jf19o.cloudfront.net/?recipe=0889ab6548164e02) |
 | **Audio-Only Recipe (TTS Hinglish sample)** | [Gajar ka Halwa (Dadi’s Andaaz)](https://d1kcynb75jf19o.cloudfront.net/?recipe=716df7b88bb04d90) |
 | **API Gateway Health Check** | [`GET /health`](https://dk1a0eliva.execute-api.us-east-1.amazonaws.com/health) |
